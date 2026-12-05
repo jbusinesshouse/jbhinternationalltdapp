@@ -184,12 +184,23 @@ export async function fetchAccountProducts() {
   return res.products ?? [];
 }
 
+// The last order attempt that did not succeed. Retrying the same order (after a
+// timeout or network drop) reuses its key, so the API replays the first result
+// instead of placing a second order.
+let pendingOrder: { body: string; key: string } | null = null;
+
 export async function placeOrder(body: Record<string, unknown>) {
-  return apiRequest<{ orderId: string }>("/orders", {
+  const bodyKey = JSON.stringify(body);
+  if (pendingOrder?.body !== bodyKey) {
+    pendingOrder = { body: bodyKey, key: newIdempotencyKey() };
+  }
+  const res = await apiRequest<{ orderId: string }>("/orders", {
     method: "POST",
     body,
-    idempotencyKey: newIdempotencyKey(),
+    idempotencyKey: pendingOrder.key,
   });
+  pendingOrder = null;
+  return res;
 }
 
 export async function fetchMyOrders() {
@@ -198,21 +209,23 @@ export async function fetchMyOrders() {
 }
 
 export async function fetchOrderDetail(orderId: string) {
-  return apiRequest<{ order: any; seller: any; review: any; shipment?: any }>(
-    `/orders/${orderId}`
-  );
+  return apiRequest<{
+    order: any;
+    seller: any;
+    review: any;
+    shipment?: any;
+    /** Server decides whether the buyer may cancel (absent on older APIs). */
+    can_cancel?: boolean;
+  }>(`/orders/${orderId}`);
 }
 
-export async function respondToCancelRequest(
-  orderId: string,
-  accept: boolean,
-  notificationId?: string
-) {
+/** Buyer cancels their own order directly. */
+export async function cancelOrderAsBuyer(orderId: string, reason?: string) {
   return apiRequest<{ ok: boolean; status: string }>(
-    `/orders/${orderId}/cancel-response`,
+    `/orders/${orderId}/cancel`,
     {
       method: "POST",
-      body: { accept, notificationId },
+      body: reason ? { reason } : {},
     }
   );
 }
@@ -224,18 +237,22 @@ export async function fetchSalesOrders() {
 
 export async function fetchSaleDetail(orderId: string) {
   // `shipment` is present for courier orders on newer APIs (null otherwise).
-  return apiRequest<{ order: any; shipment?: any }>(`/sales/${orderId}`);
+  return apiRequest<{ order: any; shipment?: any; can_cancel?: boolean }>(
+    `/sales/${orderId}`
+  );
 }
 
 export async function updateSaleStatus(
   orderId: string,
-  status: string
+  status: string,
+  /** Only used when cancelling. */
+  reason?: string
 ) {
-  return apiRequest<{ ok: boolean; status?: string; cancelRequestSent?: boolean }>(
+  return apiRequest<{ ok: boolean; status?: string }>(
     `/sales/${orderId}/status`,
     {
       method: "PATCH",
-      body: { status },
+      body: reason ? { status, reason } : { status },
     }
   );
 }

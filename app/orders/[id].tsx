@@ -1,5 +1,9 @@
-import { fetchOrderDetail } from '@/lib/catalogApi'
+import CancelOrderModal from '@/components/modal/CancelOrderModal'
+import { showAppAlert } from '@/context/AppAlertContext'
+import { ApiError } from '@/lib/api'
+import { cancelOrderAsBuyer, fetchOrderDetail } from '@/lib/catalogApi'
 import { PublicShipment, SHIPMENT_STATUS_LABEL } from '@/lib/courier'
+import { cancelledByLabel } from '@/lib/orderCancel'
 import { getReviewEligibility } from '@/lib/productReviews'
 import { supabase } from '@/lib/supabase'
 import { styles } from '@/styles/profile'
@@ -44,6 +48,8 @@ type Order = {
     delivery_method?: string | null
     delivery_fee?: number | string | null
     cod_amount?: number | string | null
+    cancelled_by?: string | null
+    cancel_reason?: string | null
     products?: {
         seller_id?: string
         product_images?: { image_url: string; is_main: boolean }[]
@@ -61,6 +67,9 @@ const OrderDetails = () => {
     const [canReview, setCanReview] = useState(false)
     const [alreadyReviewed, setAlreadyReviewed] = useState(false)
     const [shipment, setShipment] = useState<PublicShipment | null>(null)
+    const [canCancel, setCanCancel] = useState(false)
+    const [cancelOpen, setCancelOpen] = useState(false)
+    const [cancelling, setCancelling] = useState(false)
 
     const fetchOrder = async () => {
         if (!id) return
@@ -71,6 +80,7 @@ const OrderDetails = () => {
             setOrder(res.order as Order)
             setSeller(res.seller as Seller | null)
             setShipment(res.shipment ?? null)
+            setCanCancel(Boolean(res.can_cancel))
 
             if (res.review) {
                 setCanReview(Boolean(res.review.canReview))
@@ -104,6 +114,29 @@ const OrderDetails = () => {
         }, [id])
     )
 
+    const confirmCancel = async (reason?: string) => {
+        if (!id || cancelling) return
+        try {
+            setCancelling(true)
+            await cancelOrderAsBuyer(id, reason)
+            setCancelOpen(false)
+            showAppAlert('বাতিল হয়েছে', 'আপনার অর্ডার বাতিল করা হয়েছে। সেলারকে জানানো হয়েছে।')
+            await fetchOrder()
+        } catch (err) {
+            if (__DEV__) console.log('Cancel order error:', err)
+            setCancelOpen(false)
+            showAppAlert(
+                'বাতিল করা যায়নি',
+                err instanceof ApiError && err.status < 500
+                    ? err.message
+                    : 'অর্ডার বাতিল করা যায়নি। আবার চেষ্টা করুন।'
+            )
+            void fetchOrder()
+        } finally {
+            setCancelling(false)
+        }
+    }
+
     if (loading) {
         return <View style={center}><ActivityIndicator size="large" /></View>
     }
@@ -117,6 +150,8 @@ const OrderDetails = () => {
 
     const mainImage = order.products?.product_images?.find(img => img.is_main)?.image_url
         ?? order.products?.product_images?.[0]?.image_url
+
+    const status = String(order.status).toLowerCase()
 
     const getStatusColor = () => {
         switch (order.status?.toLowerCase()) {
@@ -220,6 +255,25 @@ const OrderDetails = () => {
                 <Card>
                     <SectionTitle>Status</SectionTitle>
                     <Text style={[titleText, { color: getStatusColor() }]}>{order.status}</Text>
+
+                    {status === 'cancelled' && cancelledByLabel(order.cancelled_by) ? (
+                        <Text style={subText}>
+                            বাতিল করেছেন: {cancelledByLabel(order.cancelled_by)}
+                            {order.cancel_reason ? `\nকারণ: ${order.cancel_reason}` : ''}
+                        </Text>
+                    ) : null}
+
+                    {status === 'shipped' && !canCancel ? (
+                        <Text style={subText}>
+                            পার্সেল পাঠানো হয়েছে। কোনো সমস্যা হলে সেলারকে কল করুন।
+                        </Text>
+                    ) : null}
+
+                    {canCancel ? (
+                        <Pressable onPress={() => setCancelOpen(true)} style={cancelBtn}>
+                            <Text style={cancelBtnText}>অর্ডার বাতিল করুন</Text>
+                        </Pressable>
+                    ) : null}
                 </Card>
 
                 {/* REVIEW */}
@@ -284,6 +338,14 @@ const OrderDetails = () => {
                 </Card>
 
             </ScrollView>
+
+            <CancelOrderModal
+                visible={cancelOpen}
+                role="buyer"
+                submitting={cancelling}
+                onConfirm={confirmCancel}
+                onClose={() => setCancelOpen(false)}
+            />
         </View>
     )
 }
@@ -330,5 +392,14 @@ const reviewBtn = {
     alignItems: 'center',
 } as const
 const reviewBtnText = { color: '#fff', fontSize: 14, fontWeight: '600' } as const
+const cancelBtn = {
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: '#ef4444',
+    paddingVertical: 11,
+    borderRadius: 10,
+    alignItems: 'center',
+} as const
+const cancelBtnText = { color: '#ef4444', fontSize: 14, fontWeight: '600' } as const
 
 export default OrderDetails

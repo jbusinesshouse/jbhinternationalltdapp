@@ -1,4 +1,7 @@
-import { useProfile } from "@/hooks/useProfile";
+import BecomeSellerCard from "@/components/account/BecomeSellerCard";
+import { useFocusedProfile } from "@/hooks/useProfile";
+import { isGeneralAccount, isSellerAccount } from "@/lib/accountType";
+import { useDeliveryEnabled } from "@/lib/courier";
 import { goToSignIn } from "@/lib/guestAuth";
 import { router, type Href } from "expo-router";
 import {
@@ -13,8 +16,7 @@ import {
 const PRIMARY = "#f5832b";
 
 export default function HubTab() {
-  const { profile, loading: profileLoading } = useProfile();
-  const isWholesale = profile?.store_type === "wholesale";
+  const { profile, loading: profileLoading } = useFocusedProfile();
 
   if (profileLoading) {
     return (
@@ -39,12 +41,19 @@ export default function HubTab() {
     );
   }
 
-  return isWholesale ? <WholesaleHub /> : <RetailHub />;
+  // Any seller (retail or wholesale) gets the seller guide; everyone else the buyer guide.
+  return isSellerAccount(profile.store_type) ? (
+    <SellerHub isWholesale={profile.store_type === "wholesale"} />
+  ) : (
+    <BuyerHub showBecomeSeller={isGeneralAccount(profile.store_type)} />
+  );
 }
 
-/* ===================== WHOLESALE: SELLER GUIDE ===================== */
+/* ===================== SELLERS (RETAIL + WHOLESALE) ===================== */
 
-function WholesaleHub() {
+function SellerHub({ isWholesale }: { isWholesale: boolean }) {
+  // Courier pickup address only matters while Pathao delivery is switched on.
+  const deliveryEnabled = useDeliveryEnabled();
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -58,8 +67,8 @@ function WholesaleHub() {
           <Text style={styles.guideBody}>
             ১) প্রোফাইল থেকে প্রোডাক্ট আপলোড করুন।{"\n"}
             ২) অর্ডার এলে Sales থেকে স্ট্যাটাস আপডেট করুন।{"\n"}
-            ৩) ক্রেতার সাথে Messages দিয়ে যোগাযোগ রাখুন।{"\n"}
-            ৪) প্রয়োজনে Featured / Advertise অপশন ব্যবহার করুন।
+            ৩) ক্রেতাকে কল বা মেসেজ করে অর্ডার নিশ্চিত করুন, তারপর নিজেই পার্সেল পাঠান।
+            {isWholesale ? "\n৪) প্রয়োজনে Featured / Advertise অপশন ব্যবহার করুন।" : ""}
           </Text>
         </View>
 
@@ -84,11 +93,13 @@ function WholesaleHub() {
           দ্রুত লিংক
         </Text>
         <HubLink title="সেলস অর্ডার" onPress={() => router.push("/sales")} />
-        <HubLink
-          title="কুরিয়ার পিকআপ ঠিকানা"
-          // Typed-routes list regenerates on `expo start`; the route file is app/pickupAddress.
-          onPress={() => router.push("/pickupAddress" as Href)}
-        />
+        {deliveryEnabled ? (
+          <HubLink
+            title="কুরিয়ার পিকআপ ঠিকানা"
+            // Typed-routes list regenerates on `expo start`; the route file is app/pickupAddress.
+            onPress={() => router.push("/pickupAddress" as Href)}
+          />
+        ) : null}
         <HubLink title="আমার অর্ডার" onPress={() => router.push("/orders")} />
         <HubLink
           title="প্রোডাক্ট আপলোড"
@@ -109,9 +120,9 @@ function WholesaleHub() {
   );
 }
 
-/* ===================== RETAIL: USEFUL GUIDE ===================== */
+/* ===================== BUYERS (GENERAL USERS) ===================== */
 
-function RetailHub() {
+function BuyerHub({ showBecomeSeller }: { showBecomeSeller: boolean }) {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
@@ -161,6 +172,8 @@ function RetailHub() {
           title="শর্তাবলী"
           onPress={() => router.push("/termsAndConditions")}
         />
+
+        {showBecomeSeller ? <BecomeSellerCard /> : null}
       </ScrollView>
     </View>
   );

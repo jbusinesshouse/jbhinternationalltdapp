@@ -1,3 +1,4 @@
+import { accountTypeLabel, isAccountType } from "@/lib/accountType";
 import { apiRequest } from "@/lib/api";
 
 export type ReferralCreatorPlatform =
@@ -118,9 +119,7 @@ export async function fetchMyReferralSignups(): Promise<ReferralSignup[]> {
 }
 
 export function storeTypeLabel(storeType: string | null | undefined): string {
-  if (storeType === "wholesale") return "হোলসেল বিক্রেতা";
-  if (storeType === "retail") return "খুচরা বিক্রেতা";
-  return "ইউজার";
+  return isAccountType(storeType) ? accountTypeLabel(storeType) : "ইউজার";
 }
 
 export function formatCompactJoinDate(iso: string): string {

@@ -1,4 +1,6 @@
+import AccountTypePicker from '@/components/account/AccountTypePicker'
 import { showAppAlert } from '@/context/AppAlertContext'
+import { AccountType, requiresStoreDetails } from '@/lib/accountType'
 import { useAuth } from '@/hooks/useAuth'
 import {
     uploadAvatar,
@@ -108,7 +110,9 @@ const Signup = () => {
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [storeName, setStoreName] = useState('')
-    const [storeType, setStoreType] = useState<'wholesale' | 'retail'>('retail')
+    // General (buyer) is the default; sellers pick retail / wholesale.
+    const [storeType, setStoreType] = useState<AccountType>('general')
+    const [showOptionalAddress, setShowOptionalAddress] = useState(false)
     const [address, setAddress] = useState('')
     const [district, setDistrict] = useState('')
     // const []
@@ -187,16 +191,14 @@ const Signup = () => {
 
     // ---- SIGNUP ----
     const handleSignup = async () => {
+        const isSeller = requiresStoreDetails(storeType)
         if (
-            !fullName ||
-            !email ||
-            !phone ||
+            !fullName.trim() ||
+            !email.trim() ||
+            !phone.trim() ||
             !password ||
-            !storeName ||
-            !address ||
-            !district ||
-            !selectedUpazila ||
-            !isChecked
+            !isChecked ||
+            (isSeller && (!storeName.trim() || !address.trim() || !district || !selectedUpazila))
         ) {
             showAppAlert('তথ্য অসম্পূর্ণ', 'অনুগ্রহ করে সব প্রয়োজনীয় ঘর পূরণ করুন।')
             return
@@ -263,14 +265,16 @@ const Signup = () => {
             if (__DEV__) {
                 console.log('Inserting profile...')
             }
+            const isSellerAccount = requiresStoreDetails(storeType)
             await upsertMyProfile({
-                full_name: fullName,
-                phone,
-                store_name: storeName,
+                full_name: fullName.trim(),
+                phone: phone.trim(),
+                // General users have no store; the API uses their name instead.
+                store_name: isSellerAccount ? storeName.trim() : null,
                 store_type: storeType,
-                address,
-                district: district,
-                upazila: selectedUpazila,
+                address: address.trim() || null,
+                district: district || null,
+                upazila: selectedUpazila || null,
                 avatar_url: avatarUrl,
                 referral_creator_id: referralCreatorId,
             })
@@ -280,7 +284,9 @@ const Signup = () => {
                 'সফল',
                 storeType === 'wholesale'
                     ? 'আপনার অ্যাকাউন্ট তৈরি হয়েছে। হোলসেল সেলার অ্যাক্সেস অ্যাডমিন অনুমোদনের পর চালু হবে।'
-                    : 'আপনার অ্যাকাউন্ট তৈরি হয়েছে।'
+                    : storeType === 'general'
+                        ? 'অ্যাকাউন্ট তৈরি হয়েছে। এখন কেনাকাটা শুরু করুন!'
+                        : 'আপনার অ্যাকাউন্ট তৈরি হয়েছে।'
             )
             setIsSettingUp(false);
             // setTimeout(() => {
@@ -306,6 +312,8 @@ const Signup = () => {
             <View style={styles.container}>
                 <Text style={styles.title}>Create Account</Text>
 
+                <AccountTypePicker value={storeType} onChange={setStoreType} />
+
                 <TouchableOpacity
                     style={styles.imageBox}
                     onPress={pickImage}
@@ -323,57 +331,49 @@ const Signup = () => {
                 <TextInput style={styles.input} placeholder="Full Name" placeholderTextColor="#9CA3AF" value={fullName} onChangeText={setFullName} />
                 <TextInput style={styles.input} placeholder="Email" placeholderTextColor="#9CA3AF" autoCapitalize="none" value={email} onChangeText={setEmail} />
                 <TextInput style={styles.input} placeholder="Phone" placeholderTextColor="#9CA3AF" keyboardType="phone-pad" value={phone} onChangeText={setPhone} />
-                <TextInput style={styles.input} placeholder="Store/Warehouse Name" placeholderTextColor="#9CA3AF" value={storeName} onChangeText={setStoreName} />
-                <TextInput style={styles.input} placeholder="Address" placeholderTextColor="#9CA3AF" value={address} onChangeText={setAddress} />
-                <View style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 14, marginBottom: 10 }}>
-                    <Picker
-                        selectedValue={district}
-                        onValueChange={(value: string) => handleDistrict(value)}
-                        style={{ color: '#111827' }}
-                        dropdownIconColor="#111827"
-                        mode="dropdown"
-                    >
-                        <Picker.Item label="Select District" value="" color="#9CA3AF" style={{ color: '#9CA3AF' }} />
-                        {DISTRICTS.map((d) => (
-                            <Picker.Item key={d} label={d} value={d} color="#9CA3AF" style={{ color: '#9CA3AF' }} />
-                        ))}
-                    </Picker>
-                </View>
-                <View style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 14, marginBottom: 10 }}>
-                    <Picker
-                        selectedValue={selectedUpazila}
-                        onValueChange={(value: string) => setSelectedUpazila(value)}
-                        style={{ color: '#111827' }}
-                        dropdownIconColor="#111827"
-                        mode="dropdown"
-                    >
-                        <Picker.Item label="Select Upazila" value="" color="#9CA3AF" style={{ color: '#9CA3AF' }} />
-                        {availableUpazilas.map((d) => (
-                            <Picker.Item key={d} label={d} value={d} color="#9CA3AF" style={{ color: '#9CA3AF' }} />
-                        ))}
-                    </Picker>
-                </View>
+                {requiresStoreDetails(storeType) ? (
+                    <TextInput style={styles.input} placeholder="Store/Warehouse Name" placeholderTextColor="#9CA3AF" value={storeName} onChangeText={setStoreName} />
+                ) : null}
 
-                {/* Store Type Toggle */}
-                <View style={styles.toggleRow}>
-                    <TouchableOpacity
-                        style={[styles.toggleBtn, storeType === 'retail' && styles.activeToggle]}
-                        onPress={() => setStoreType('retail')}
-                    >
-                        <Text style={[styles.toggleText, storeType === 'retail' && styles.activeStoreText]}>
-                            Retail
-                        </Text>
+                {!requiresStoreDetails(storeType) && !showOptionalAddress ? (
+                    <TouchableOpacity onPress={() => setShowOptionalAddress(true)} style={{ marginBottom: 12 }}>
+                        <Text style={{ color: '#c2410c', fontWeight: '600' }}>+ ঠিকানা যোগ করুন (ঐচ্ছিক)</Text>
                     </TouchableOpacity>
+                ) : null}
 
-                    <TouchableOpacity
-                        style={[styles.toggleBtn, storeType === 'wholesale' && styles.activeToggle]}
-                        onPress={() => setStoreType('wholesale')}
-                    >
-                        <Text style={[styles.toggleText, storeType === 'wholesale' && styles.activeStoreText]}>
-                            Wholesale
-                        </Text>
-                    </TouchableOpacity>
-                </View>
+                {requiresStoreDetails(storeType) || showOptionalAddress ? (
+                    <>
+                    <TextInput style={styles.input} placeholder="Address" placeholderTextColor="#9CA3AF" value={address} onChangeText={setAddress} />
+                    <View style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 14, marginBottom: 10 }}>
+                        <Picker
+                            selectedValue={district}
+                            onValueChange={(value: string) => handleDistrict(value)}
+                            style={{ color: '#111827' }}
+                            dropdownIconColor="#111827"
+                            mode="dropdown"
+                        >
+                            <Picker.Item label="Select District" value="" color="#9CA3AF" style={{ color: '#9CA3AF' }} />
+                            {DISTRICTS.map((d) => (
+                                <Picker.Item key={d} label={d} value={d} color="#9CA3AF" style={{ color: '#9CA3AF' }} />
+                            ))}
+                        </Picker>
+                    </View>
+                    <View style={{ borderWidth: 1, borderColor: '#ddd', borderRadius: 8, paddingHorizontal: 14, marginBottom: 10 }}>
+                        <Picker
+                            selectedValue={selectedUpazila}
+                            onValueChange={(value: string) => setSelectedUpazila(value)}
+                            style={{ color: '#111827' }}
+                            dropdownIconColor="#111827"
+                            mode="dropdown"
+                        >
+                            <Picker.Item label="Select Upazila" value="" color="#9CA3AF" style={{ color: '#9CA3AF' }} />
+                            {availableUpazilas.map((d) => (
+                                <Picker.Item key={d} label={d} value={d} color="#9CA3AF" style={{ color: '#9CA3AF' }} />
+                            ))}
+                        </Picker>
+                    </View>
+                    </>
+                ) : null}
 
                 <TextInput
                     style={styles.input}

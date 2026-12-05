@@ -14,7 +14,7 @@ import {
   type HomeMode,
 } from "@/hooks/useCatalogPrefs";
 import { useFeaturedStores } from "@/hooks/useFeaturedStores";
-import { useProfile } from "@/hooks/useProfile";
+import { useFocusedProfile } from "@/hooks/useProfile";
 import { useSellers } from "@/hooks/useSellers";
 import { useShuffledProductFeed } from "@/hooks/useShuffledProductFeed";
 import { AdvertisedProduct } from "@/lib/productAds";
@@ -62,7 +62,7 @@ export default function Index() {
   const { width: windowWidth } = useWindowDimensions();
   const pageWidth = Math.max(windowWidth, 1);
 
-  const { profile } = useProfile();
+  const { profile } = useFocusedProfile();
   const isWholesale = profile?.store_type === "wholesale";
 
   const {

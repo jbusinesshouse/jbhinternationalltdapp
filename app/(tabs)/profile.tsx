@@ -1,16 +1,26 @@
+import AccountTypePicker from '@/components/account/AccountTypePicker'
+import BecomeSellerCard from '@/components/account/BecomeSellerCard'
 import ConfirmModal from '@/components/modal/ConfirmModal'
 import { showAppAlert } from '@/context/AppAlertContext'
 import { useUser } from '@/context/UserContext'
 import { useAuth } from '@/hooks/useAuth'
-import { useProfile } from '@/hooks/useProfile'
+import { useFocusedProfile } from '@/hooks/useProfile'
 import {
     patchMyProfile,
     uploadAvatar as uploadAvatarApi,
     upsertMyProfile,
 } from '@/lib/catalogApi'
 import { canSell } from '@/lib/accountStatus'
+import {
+    AccountType,
+    accountTypeLabel,
+    isAccountType,
+    isGeneralAccount,
+    isProfileComplete,
+    isSellerAccount,
+    requiresStoreDetails,
+} from '@/lib/accountType'
 import { goToSignIn } from '@/lib/guestAuth'
-import { isProductListingAccount } from '@/lib/moqRules'
 import { compressAvatarImage } from '@/lib/compressImage'
 import {
     deleteLocalImageUris,
@@ -113,17 +123,21 @@ const UPAZILA = [
 ];
 
 const IncompleteProfile = ({ onSaved }: { onSaved: () => void }) => {
-    const { refreshProfile } = useUser()
+    const { refreshProfile, profile } = useUser()
     const [saving, setSaving] = useState(false)
+    // A type that is already set is locked by the API; only NULL-type accounts choose here.
+    const lockedType = isAccountType(profile?.store_type) ? profile.store_type : null
+    const str = (v: unknown) => (typeof v === 'string' ? v : '')
     const [form, setForm] = useState({
-        full_name: '',
-        phone: '',
-        store_name: '',
-        store_type: 'retail' as 'wholesale' | 'retail',
-        address: '',
-        district: '',
-        upazila: '',
+        full_name: str(profile?.full_name),
+        phone: str(profile?.phone),
+        store_name: str(profile?.store_name),
+        store_type: (lockedType ?? 'general') as AccountType,
+        address: str(profile?.address),
+        district: str(profile?.district),
+        upazila: str(profile?.upazila),
     })
+    const needsStore = requiresStoreDetails(form.store_type)
 
     const availableUpazilas = useMemo(() => {
         const districtObj = UPAZILA.find(d => d.district === form.district)
@@ -141,7 +155,11 @@ const IncompleteProfile = ({ onSaved }: { onSaved: () => void }) => {
     const handleSave = async () => {
         const { full_name, phone, store_name, store_type, address, district, upazila } = form
 
-        if (!full_name || !phone || !store_name || !address || !district || !upazila) {
+        if (
+            !full_name.trim() ||
+            !phone.trim() ||
+            (needsStore && (!store_name.trim() || !address.trim() || !district || !upazila))
+        ) {
             showAppAlert('তথ্য অসম্পূর্ণ', 'অনুগ্রহ করে সব প্রয়োজনীয় ঘর পূরণ করুন।')
             return
         }
@@ -149,13 +167,13 @@ const IncompleteProfile = ({ onSaved }: { onSaved: () => void }) => {
         setSaving(true)
         try {
             await upsertMyProfile({
-                full_name,
-                phone,
-                store_name,
+                full_name: full_name.trim(),
+                phone: phone.trim(),
+                store_name: needsStore ? store_name.trim() : null,
                 store_type,
-                address,
-                district,
-                upazila,
+                address: address.trim() || null,
+                district: district || null,
+                upazila: upazila || null,
             })
             await refreshProfile()
 
@@ -211,27 +229,30 @@ const IncompleteProfile = ({ onSaved }: { onSaved: () => void }) => {
                 style={inputStyle}
                 keyboardType="phone-pad"
             />
-            <TextInput
-                placeholder="Store Name *"
-                placeholderTextColor="#9CA3AF"
-                value={form.store_name}
-                onChangeText={v => handleChange('store_name', v)}
-                style={inputStyle}
-            />
+            {/* ACCOUNT TYPE — chosen once (first completion); locked thereafter by the API */}
+            {lockedType ? (
+                <Text style={{ marginBottom: 12, color: '#374151' }}>
+                    অ্যাকাউন্টের ধরন: <Text style={{ fontWeight: '600' }}>{accountTypeLabel(lockedType)}</Text>
+                </Text>
+            ) : (
+                <AccountTypePicker
+                    value={form.store_type}
+                    onChange={v => setForm(prev => ({ ...prev, store_type: v }))}
+                />
+            )}
 
-            {/* STORE TYPE — allowed on first PUT completion; locked thereafter by API */}
-            <View style={pickerStyle}>
-                <Picker
-                    selectedValue={form.store_type}
-                    onValueChange={v => handleChange('store_type', v)}
-                >
-                    <Picker.Item label="Retail" value="retail" />
-                    <Picker.Item label="Wholesale" value="wholesale" />
-                </Picker>
-            </View>
+            {needsStore ? (
+                <TextInput
+                    placeholder="Store Name *"
+                    placeholderTextColor="#9CA3AF"
+                    value={form.store_name}
+                    onChangeText={v => handleChange('store_name', v)}
+                    style={inputStyle}
+                />
+            ) : null}
 
             <TextInput
-                placeholder="Address *"
+                placeholder={needsStore ? 'Address *' : 'Address (optional)'}
                 placeholderTextColor="#9CA3AF"
                 value={form.address}
                 onChangeText={v => handleChange('address', v)}
@@ -247,7 +268,7 @@ const IncompleteProfile = ({ onSaved }: { onSaved: () => void }) => {
                     dropdownIconColor="#111827"
                     mode="dropdown"
                 >
-                    <Picker.Item label="Select District *" value="" color="#9CA3AF" style={{ color: '#9CA3AF' }} />
+                    <Picker.Item label={needsStore ? 'Select District *' : 'Select District (optional)'} value="" color="#9CA3AF" style={{ color: '#9CA3AF' }} />
                     {DISTRICTS.map(d => (
                         <Picker.Item key={d} label={d} value={d} color="#9CA3AF" style={{ color: '#9CA3AF' }} />
                     ))}
@@ -264,7 +285,7 @@ const IncompleteProfile = ({ onSaved }: { onSaved: () => void }) => {
                     dropdownIconColor="#111827"
                     mode="dropdown"
                 >
-                    <Picker.Item label="Select Upazila *" value="" color="#9CA3AF" style={{ color: '#9CA3AF' }} />
+                    <Picker.Item label={needsStore ? 'Select Upazila *' : 'Select Upazila (optional)'} value="" color="#9CA3AF" style={{ color: '#9CA3AF' }} />
                     {availableUpazilas.map(u => (
                         <Picker.Item key={u} label={u} value={u} color="#9CA3AF" style={{ color: '#9CA3AF' }} />
                     ))}
@@ -295,25 +316,14 @@ const IncompleteProfile = ({ onSaved }: { onSaved: () => void }) => {
 
 /* ================= HELPERS ================= */
 
-const isProfileComplete = (profile: any): boolean => {
-    return !!(
-        profile.full_name &&
-        profile.phone &&
-        profile.store_name &&
-        profile.store_type &&
-        profile.address &&
-        profile.district &&
-        profile.upazila
-    )
-}
+// isProfileComplete: see lib/accountType (general users need no store details).
 
 /* ================= MAIN PROFILE SCREEN ================= */
 
 const Profile = () => {
     const navigation = useNavigation()
-    const router = useRouter()
 
-    const { profile, loading, updateName, refetch } = useProfile()
+    const { profile, loading, updateName, refetch } = useFocusedProfile()
     const { signOut } = useAuth()
 
     const [editMode, setEditMode] = useState(false)
@@ -377,9 +387,11 @@ const Profile = () => {
         return <IncompleteProfile onSaved={refetch} />
     }
 
-    const isSeller = profile.store_type === 'wholesale'
-    const canUploadProducts =
-        isProductListingAccount(profile.store_type) && canSell(profile.status)
+    // Any seller (retail or wholesale) gets sales; promotions stay wholesale-only.
+    const isSeller = isSellerAccount(profile.store_type)
+    const isWholesale = profile.store_type === 'wholesale'
+    const isGeneral = isGeneralAccount(profile.store_type)
+    const canUploadProducts = isSeller && canSell(profile.status)
 
     const handleSave = async () => {
         if (!name.trim() || saving) return
@@ -506,6 +518,12 @@ const Profile = () => {
                         <>
                             <Text style={styles.name}>{profile.full_name}</Text>
                             <Text style={styles.email}>{profile.email}</Text>
+                            <View style={typeBadge}>
+                                <Text style={typeBadgeText}>
+                                    {accountTypeLabel(profile.store_type)}
+                                    {isWholesale && profile.status === 'restricted' ? ' · অনুমোদনের অপেক্ষায়' : ''}
+                                </Text>
+                            </View>
                             <Pressable
                                 style={styles.editBtn}
                                 onPress={() => {
@@ -555,23 +573,39 @@ const Profile = () => {
                     <NotificationPermissionRow />
                 </View>
 
+                {/* 🔹 BUYING — every account */}
                 <View style={styles.section}>
-                    {canUploadProducts && <ProductUpComp title="Upload Product" />}
-                    {isSeller && <ProfileLink title="Sales Orders" link="/sales" />}
-                    {isSeller && (
-                        <ProfileLink
-                            title="Store Promotion"
-                            link="/featuredRequest"
-                        />
-                    )}
-                    {isSeller && (
-                        <ProfileLink
-                            title="Advertise Product"
-                            link="/advertiseProduct"
-                        />
-                    )}
                     <ProfileLink title="My Orders" link="/orders" />
+                    <ProfileLink title="Messages" link="/(tabs)/messages" />
+                    <ProfileLink title="Notifications" link="/notifications" />
                 </View>
+
+                {/* 🔹 SELLING — retail + wholesale */}
+                {isSeller ? (
+                    <View style={styles.section}>
+                        {canUploadProducts && <ProductUpComp title="Upload Product" />}
+                        <ProfileLink title="Sales Orders" link="/sales" />
+                        {isWholesale && (
+                            <ProfileLink
+                                title="Store Promotion"
+                                link="/featuredRequest"
+                            />
+                        )}
+                        {isWholesale && (
+                            <ProfileLink
+                                title="Advertise Product"
+                                link="/advertiseProduct"
+                            />
+                        )}
+                    </View>
+                ) : null}
+
+                {/* 🔹 GENERAL USERS — how to become a seller */}
+                {isGeneral ? (
+                    <View style={{ paddingHorizontal: 15 }}>
+                        <BecomeSellerCard />
+                    </View>
+                ) : null}
 
                 {/* 🔹 GENERAL SETTINGS */}
                 <View style={styles.section}>
@@ -824,3 +858,12 @@ const ProfileLink = ({ title, link }: { title: string; link: Href }) => {
 }
 
 export default Profile
+const typeBadge = {
+    alignSelf: 'center',
+    backgroundColor: '#fff7ed',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginTop: 6,
+} as const
+const typeBadgeText = { fontSize: 12, color: '#c2410c', fontWeight: '600' } as const

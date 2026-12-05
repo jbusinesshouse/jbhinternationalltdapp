@@ -208,7 +208,7 @@ const AdvertiseProduct = () => {
 
           {!isWholesale ? (
             <View style={local.statusCard}>
-              <Text style={local.statusTitle}>শুধুমাত্র সেলারদের জন্য</Text>
+              <Text style={local.statusTitle}>শুধুমাত্র পাইকারি বিক্রেতাদের জন্য</Text>
               <Text style={local.statusBody}>
                 প্রোডাক্ট অ্যাডভারটাইজ শুধুমাত্র হোলসেল সেলার অ্যাকাউন্টের জন্য
                 উপলব্ধ।

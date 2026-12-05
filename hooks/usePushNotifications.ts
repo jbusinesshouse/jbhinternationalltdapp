@@ -6,52 +6,30 @@ import {
   registerPushTokenWithBackend,
   unregisterPushTokenFromBackend,
 } from "@/lib/pushNotifications";
+import { routeForNotification } from "@/lib/notificationRoutes";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
 function navigateFromPush(data: Record<string, unknown> | undefined) {
   const { type, orderId, roomId } = parsePushData(data);
+  const route = routeForNotification(type, { orderId, roomId });
 
-  if (type === "chat_message" && roomId) {
+  if (route.kind === "chat") {
     router.push({
       pathname: "/messages/[id]",
-      params: { id: roomId },
+      params: { id: route.roomId },
     });
     return;
   }
 
-  if (type === "chat_message") {
+  if (route.kind === "chats") {
     router.push("/(tabs)/messages");
     return;
   }
 
-  if (!orderId) {
-    router.push("/notifications");
-    return;
-  }
-
-  if (
-    type === "order_received" ||
-    type === "order_cancel_response" ||
-    type === "product_review"
-  ) {
-    router.push(`/sales/${orderId}`);
-    return;
-  }
-
-  if (type === "order_review_request") {
-    router.push(`/review/${orderId}`);
-    return;
-  }
-
-  if (
-    type === "order_cancel_request" ||
-    type === "order_placed" ||
-    type === "order_processing" ||
-    type === "order_shipped"
-  ) {
-    router.push(`/orders/${orderId}`);
+  if (route.kind === "path") {
+    router.push(route.path as any);
     return;
   }
 

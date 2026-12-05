@@ -1,3 +1,4 @@
+import BecomeSellerCard from '@/components/account/BecomeSellerCard'
 import DeliveryAddressSection from '@/components/delivery/DeliveryAddressSection'
 import ConfirmModal from '@/components/modal/ConfirmModal'
 import StoreProductSearch, {
@@ -5,6 +6,7 @@ import StoreProductSearch, {
 } from '@/components/StoreProductSearch'
 import { useProfile } from '@/hooks/useProfile'
 import { deleteProduct, fetchAccountProducts } from '@/lib/catalogApi'
+import { accountTypeLabel, isGeneralAccount } from '@/lib/accountType'
 import { isProductListingAccount } from '@/lib/moqRules'
 import { styles } from '@/styles/profile'
 import { router, useNavigation } from 'expo-router'
@@ -118,6 +120,8 @@ const Account = () => {
         )
     }
 
+    const isGeneral = isGeneralAccount(profile.store_type)
+
     return (
         <View style={s.container}>
 
@@ -142,22 +146,35 @@ const Account = () => {
                     <Image source={{ uri: profile.avatar_url }} style={s.avatar} />
 
                     <Text style={s.name}>{profile.full_name}</Text>
-                    <Text style={s.sub}>{profile.store_name}</Text>
+                    {/* General users have no store; store_name is just their name. */}
+                    {!isGeneral && profile.store_name ? (
+                        <Text style={s.sub}>{profile.store_name}</Text>
+                    ) : null}
 
                     <View style={s.badge}>
-                        <Text style={s.badgeText}>{profile.store_type}</Text>
+                        <Text style={s.badgeText}>{accountTypeLabel(profile.store_type)}</Text>
                     </View>
                 </View>
 
                 {/* INFO */}
                 <View style={s.infoCard}>
-                    <InfoRow label="Store Name" value={profile.store_name} />
+                    {!isGeneral ? <InfoRow label="Store Name" value={profile.store_name} /> : null}
                     <InfoRow label="Phone" value={profile.phone} />
-                    <InfoRow label="District" value={profile.district} />
-                    <InfoRow label="Upazila" value={profile.upazila} />
-                    <InfoRow label="Address" value={profile.address} />
-                    <InfoRow label="Store Type" value={profile.store_type} />
+                    {!isGeneral || profile.district ? <InfoRow label="District" value={profile.district} /> : null}
+                    {!isGeneral || profile.upazila ? <InfoRow label="Upazila" value={profile.upazila} /> : null}
+                    {!isGeneral || profile.address ? <InfoRow label="Address" value={profile.address} /> : null}
+                    <InfoRow label="Account Type" value={accountTypeLabel(profile.store_type)} />
                 </View>
+
+                {/* GENERAL USERS — shortcuts to what they can do */}
+                {isGeneral ? (
+                    <View style={s.infoCard}>
+                        <Text style={{ fontWeight: '700', marginBottom: 8 }}>আমার কার্যক্রম</Text>
+                        <ActivityLink label="আমার অর্ডার" onPress={() => router.push('/orders')} />
+                        <ActivityLink label="মেসেজ" onPress={() => router.push('/(tabs)/messages')} />
+                        <ActivityLink label="নোটিফিকেশন" onPress={() => router.push('/notifications')} />
+                    </View>
+                ) : null}
 
                 <DeliveryAddressSection
                     profile={profile}
@@ -165,6 +182,12 @@ const Account = () => {
                         refetch()
                     }}
                 />
+
+                {isGeneral ? (
+                    <View style={{ paddingHorizontal: 15 }}>
+                        <BecomeSellerCard />
+                    </View>
+                ) : null}
 
                 {/* PRODUCTS */}
                 {isProductListingAccount(profile.store_type) && (
@@ -353,6 +376,13 @@ const Account = () => {
 }
 
 /* ---------------- INFO ROW ---------------- */
+
+const ActivityLink = ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <Pressable onPress={onPress} style={s.row}>
+        <Text style={{ fontWeight: '500' }}>{label}</Text>
+        <Text style={{ color: '#9ca3af' }}>›</Text>
+    </Pressable>
+)
 
 const InfoRow = ({ label, value }: any) => (
     <View style={s.row}>

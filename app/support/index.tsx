@@ -1,7 +1,7 @@
 import { showAppAlert } from '@/context/AppAlertContext';
 import { submitSupport } from '@/lib/catalogApi';
 import { styles } from '@/styles/support';
-import { useNavigation } from 'expo-router';
+import { useLocalSearchParams, useNavigation } from 'expo-router';
 import React, { useState } from 'react';
 import {
     Image,
@@ -16,9 +16,11 @@ import {
 
 const Support = () => {
     const navigation = useNavigation()
+    // Optional prefill, e.g. the "become a seller" request from the profile.
+    const params = useLocalSearchParams<{ subject?: string; message?: string }>()
 
-    const [subject, setSubject] = useState('')
-    const [message, setMessage] = useState('')
+    const [subject, setSubject] = useState(typeof params.subject === 'string' ? params.subject : '')
+    const [message, setMessage] = useState(typeof params.message === 'string' ? params.message : '')
     const [submitting, setSubmitting] = useState(false)
 
     const handleSubmit = async () => {

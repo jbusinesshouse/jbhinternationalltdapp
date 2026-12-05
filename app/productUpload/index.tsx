@@ -35,6 +35,9 @@ import { supabase } from '@/lib/supabase';
 import { buyerPriceServiceChargeHint } from '@/lib/serviceCharge';
 import { styles } from '@/styles/productUpload';
 import Feather from '@expo/vector-icons/Feather';
+import { useDeliveryEnabled } from '@/lib/courier';
+import BecomeSellerCard from '@/components/account/BecomeSellerCard';
+import { isGeneralAccount } from '@/lib/accountType';
 import { Picker } from '@react-native-picker/picker';
 import * as ImagePicker from 'expo-image-picker';
 import { useNavigation, useRouter } from 'expo-router';
@@ -116,6 +119,8 @@ const ProductUpload = () => {
     const [moq, setMoq] = useState('');
     /** Optional kg per unit (courier pricing). Blank = server default. */
     const [weightKg, setWeightKg] = useState('');
+    // Weight only feeds courier pricing; hidden while sellers deliver themselves.
+    const deliveryEnabled = useDeliveryEnabled();
     const [description, setDescription] = useState('');
     const [variants, setVariants] = useState<Variant[]>([]);
 
@@ -137,12 +142,14 @@ const ProductUpload = () => {
         if (!profileChecked) return;
         if (!profile) return;
         if (canUseUploadForm) return;
+        // General users stay here to see the "become a seller" option.
+        if (isGeneralAccount(storeType)) return;
         const t = setTimeout(() => {
             if (router.canGoBack()) router.back();
             else router.replace('/(tabs)/profile');
         }, 1200);
         return () => clearTimeout(t);
-    }, [profileChecked, profile, canUseUploadForm, router]);
+    }, [profileChecked, profile, canUseUploadForm, router, storeType]);
 
     const loadCategories = async () => {
         try {
@@ -584,7 +591,10 @@ const ProductUpload = () => {
     }
 
     if (profile && !canUseUploadForm) {
-        const blockedMessage = !canListProducts
+        const isGeneral = isGeneralAccount(storeType);
+        const blockedMessage = isGeneral
+            ? 'সাধারণ ব্যবহারকারী অ্যাকাউন্ট দিয়ে পণ্য আপলোড করা যায় না।'
+            : !canListProducts
             ? 'Only retail or wholesale seller accounts can upload products.'
             : accountBlocked
               ? sellBlockMessage(profile.status)
@@ -601,9 +611,13 @@ const ProductUpload = () => {
                 </View>
                 <View style={[styles.section, { paddingTop: 24 }]}>
                     <Text style={{ color: '#b91c1c', lineHeight: 20 }}>{blockedMessage}</Text>
-                    <Text style={{ color: '#6b7280', marginTop: 8, lineHeight: 20 }}>
-                        Returning to your profile…
-                    </Text>
+                    {isGeneral ? (
+                        <BecomeSellerCard />
+                    ) : (
+                        <Text style={{ color: '#6b7280', marginTop: 8, lineHeight: 20 }}>
+                            Returning to your profile…
+                        </Text>
+                    )}
                 </View>
             </View>
         );
@@ -769,14 +783,16 @@ const ProductUpload = () => {
                         onChangeText={setMoq}
                         style={styles.input}
                     />
-                    <TextInput
-                        placeholder="প্রতি পিসের ওজন (কেজি, ঐচ্ছিক) — যেমন 0.5"
-                        placeholderTextColor="#9CA3AF"
-                        keyboardType="decimal-pad"
-                        value={weightKg}
-                        onChangeText={setWeightKg}
-                        style={styles.input}
-                    />
+                    {deliveryEnabled ? (
+                        <TextInput
+                            placeholder="প্রতি পিসের ওজন (কেজি, ঐচ্ছিক) — যেমন 0.5"
+                            placeholderTextColor="#9CA3AF"
+                            keyboardType="decimal-pad"
+                            value={weightKg}
+                            onChangeText={setWeightKg}
+                            style={styles.input}
+                        />
+                    ) : null}
                     <RichTextEditor value={description} onChange={setDescription} />
                 </View>
 

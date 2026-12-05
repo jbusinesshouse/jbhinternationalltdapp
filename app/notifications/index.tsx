@@ -1,10 +1,8 @@
-import { showAppAlert } from '@/context/AppAlertContext'
 import {
-    fetchMyProfile,
     fetchNotifications as fetchNotificationsApi,
     markNotificationRead,
-    respondToCancelRequest,
 } from '@/lib/catalogApi'
+import { routeForNotification } from '@/lib/notificationRoutes'
 import { styles } from '@/styles/profile'
 import { useNavigation, useRouter } from 'expo-router'
 import React, { useEffect, useState } from 'react'
@@ -26,17 +24,14 @@ type Notification = {
     order_id?: string | null
     chat_room_id?: string | null
     type?: string | null
-    action_completed?: boolean | null
 }
 
 const Notifications = () => {
     const navigation = useNavigation()
     const router = useRouter()
 
-    const [storeType, setStoreType] = useState<string | null>(null)
     const [notifications, setNotifications] = useState<Notification[]>([])
     const [loading, setLoading] = useState(true)
-    const [actingId, setActingId] = useState<string | null>(null)
 
     /* ================= FETCH ================= */
 
@@ -54,19 +49,7 @@ const Notifications = () => {
         }
     }
 
-    const loadProfile = async () => {
-        try {
-            const res = await fetchMyProfile()
-            setStoreType(res.profile?.store_type || null)
-        } catch (err) {
-            if (__DEV__) {
-                console.log('Fetch profile error:', err)
-            }
-        }
-    }
-
     useEffect(() => {
-        loadProfile()
         loadNotifications()
     }, [])
 
@@ -88,86 +71,28 @@ const Notifications = () => {
         }
     }
 
-    /* ================= CANCEL REQUEST ACTIONS ================= */
-
-    const handleCancelAction = async (
-        item: Notification,
-        decision: 'accept' | 'reject'
-    ) => {
-        if (!item.order_id || item.action_completed) return
-
-        try {
-            setActingId(item.id)
-
-            await respondToCancelRequest(
-                item.order_id,
-                decision === 'accept',
-                item.id
-            )
-
-            setNotifications(prev =>
-                prev.map(n =>
-                    n.id === item.id
-                        ? { ...n, action_completed: true, is_read: true }
-                        : n
-                )
-            )
-        } catch (err) {
-            if (__DEV__) {
-                console.log('Cancel action error:', err)
-            }
-            showAppAlert('সমস্যা', 'বাতিলের অনুরোধ আপডেট করা যায়নি।')
-        } finally {
-            setActingId(null)
-        }
-    }
-
     /* ================= HANDLE CLICK ================= */
 
     const handlePress = async (item: Notification) => {
-        if (
-            item.type === 'order_cancel_request' &&
-            !item.action_completed
-        ) {
-            if (!item.is_read) {
-                await markAsRead(item.id)
-            }
-            return
-        }
-
         if (!item.is_read) {
             await markAsRead(item.id)
         }
 
-        if (item.type === 'chat_message') {
-            if (item.chat_room_id) {
-                router.push({
-                    pathname: '/messages/[id]',
-                    params: { id: item.chat_room_id },
-                })
-            } else {
-                router.push('/(tabs)/messages')
-            }
-            return
+        const route = routeForNotification(item.type, {
+            orderId: item.order_id,
+            roomId: item.chat_room_id,
+        })
+
+        if (route.kind === 'chat') {
+            router.push({
+                pathname: '/messages/[id]',
+                params: { id: route.roomId },
+            })
+        } else if (route.kind === 'chats') {
+            router.push('/(tabs)/messages')
+        } else if (route.kind === 'path') {
+            router.push(route.path as any)
         }
-
-        if (!item.order_id) return
-
-        if (item.type === 'order_review_request') {
-            router.push(`/review/${item.order_id}`)
-            return
-        }
-
-        if (
-            item.type === 'product_review' ||
-            item.type === 'order_cancel_response' ||
-            storeType === 'wholesale'
-        ) {
-            router.push(`/sales/${item.order_id}`)
-            return
-        }
-
-        router.push(`/orders/${item.order_id}`)
     }
 
     /* ================= UI ================= */
@@ -230,44 +155,6 @@ const Notifications = () => {
                                 <Text style={time}>
                                     {new Date(item.created_at).toLocaleString()}
                                 </Text>
-
-                                {item.type === 'order_cancel_request' && (
-                                    item.action_completed ? (
-                                        <Text style={completedText}>
-                                            Completed
-                                        </Text>
-                                    ) : (
-                                        <View style={actionRow}>
-                                            <Pressable
-                                                style={[actionBtn, acceptBtn]}
-                                                disabled={actingId === item.id}
-                                                onPress={() =>
-                                                    handleCancelAction(item, 'accept')
-                                                }
-                                            >
-                                                <Text style={actionBtnText}>
-                                                    {actingId === item.id
-                                                        ? '...'
-                                                        : 'Accept cancellation'}
-                                                </Text>
-                                            </Pressable>
-
-                                            <Pressable
-                                                style={[actionBtn, rejectBtn]}
-                                                disabled={actingId === item.id}
-                                                onPress={() =>
-                                                    handleCancelAction(item, 'reject')
-                                                }
-                                            >
-                                                <Text style={actionBtnText}>
-                                                    {actingId === item.id
-                                                        ? '...'
-                                                        : 'Reject cancellation'}
-                                                </Text>
-                                            </Pressable>
-                                        </View>
-                                    )
-                                )}
                             </View>
 
                             {!item.is_read && (
@@ -338,40 +225,6 @@ const emptyBox = {
 const emptyText = {
     color: '#888',
     fontSize: 14
-} as const
-
-const actionRow = {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 10
-} as const
-
-const actionBtn = {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8
-} as const
-
-const acceptBtn = {
-    backgroundColor: '#16a34a'
-} as const
-
-const rejectBtn = {
-    backgroundColor: '#ef4444'
-} as const
-
-const actionBtnText = {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '600'
-} as const
-
-const completedText = {
-    marginTop: 10,
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#16a34a'
 } as const
 
 export default Notifications

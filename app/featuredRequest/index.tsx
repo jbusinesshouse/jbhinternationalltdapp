@@ -164,7 +164,7 @@ const FeaturedRequest = () => {
 
           {!isWholesale ? (
             <View style={local.statusCard}>
-              <Text style={local.statusTitle}>শুধুমাত্র সেলারদের জন্য</Text>
+              <Text style={local.statusTitle}>শুধুমাত্র পাইকারি বিক্রেতাদের জন্য</Text>
               <Text style={local.statusBody}>
                 ফিচারড স্টোর অনুরোধ শুধুমাত্র হোলসেল সেলার অ্যাকাউন্টের জন্য
                 উপলব্ধ।

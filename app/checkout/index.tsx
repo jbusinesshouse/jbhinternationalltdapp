@@ -5,6 +5,7 @@ import DeliveryAddressFormFields, {
 import { showAppAlert } from "@/context/AppAlertContext";
 import { useUser } from "@/context/UserContext";
 import { useProfile } from "@/hooks/useProfile";
+import { isSellerAccount } from "@/lib/accountType";
 import {
     createDeliveryAddress,
     DeliveryAddress,
@@ -27,7 +28,7 @@ import { supabase } from "@/lib/supabase";
 import { styles } from "@/styles/profile";
 import Checkbox from "expo-checkbox";
 import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
     Image,
@@ -74,6 +75,8 @@ const Checkout = () => {
     const router = useRouter();
     const { user, loading: authLoading } = useUser();
     const { profile } = useProfile();
+    // General users have no store; their profile address is labelled "Profile".
+    const isSeller = isSellerAccount(profile?.store_type);
 
     const { data } = useLocalSearchParams<{ data: string }>();
 
@@ -104,6 +107,8 @@ const Checkout = () => {
     const [customForm, setCustomForm] =
         useState<AddressFormValues>(emptyAddressForm());
     const [saveCustomAddress, setSaveCustomAddress] = useState(true);
+    // Last custom address saved, so a retried order doesn't save it twice.
+    const savedCustomRef = useRef<string | null>(null);
     const [setCustomAsDefault, setSetCustomAsDefault] = useState(false);
     const [defaultDeliveryAddressId, setDefaultDeliveryAddressId] = useState<
         string | null
@@ -138,7 +143,8 @@ const Checkout = () => {
             setAddressMode("saved");
             setSelectedSavedId(defaultId);
         } else {
-            setAddressMode("store");
+            // No profile address (common for general users) → start on a new address.
+            setAddressMode(profile.district && profile.address ? "store" : "custom");
         }
 
         setContactPrefillDone(true);
@@ -273,14 +279,16 @@ const Checkout = () => {
         }));
     };
 
-    const storeSnapshot = useMemo(() => {
-        if (!profile?.district || !profile?.address) return null;
-        return toOrderDeliverySnapshot({
-            district: profile.district,
-            upazila: profile.upazila,
-            address: profile.address,
-        });
-    }, [profile?.district, profile?.upazila, profile?.address]);
+    // Plain value, not useMemo: this runs after the early returns above, and a
+    // hook here would change the hook count between renders and crash.
+    const storeSnapshot =
+        profile?.district && profile?.address
+            ? toOrderDeliverySnapshot({
+                  district: profile.district,
+                  upazila: profile.upazila,
+                  address: profile.address,
+              })
+            : null;
 
     const resolveDeliverySnapshot = (): {
         city: string;
@@ -378,8 +386,14 @@ const Checkout = () => {
             }
 
             // Optionally persist custom address before placing order
-            if (addressMode === "custom" && saveCustomAddress) {
+            const customKey = JSON.stringify(customForm);
+            if (
+                addressMode === "custom" &&
+                saveCustomAddress &&
+                savedCustomRef.current !== customKey
+            ) {
                 const created = await createDeliveryAddress(user.id, customForm);
+                savedCustomRef.current = customKey;
                 setSavedAddresses((prev) => [created, ...prev]);
                 if (setCustomAsDefault) {
                     await setDefaultDeliveryAddress(user.id, created.id);
@@ -511,7 +525,7 @@ const Checkout = () => {
                 </Text>
 
                 <View style={ui.chipRow}>
-                    <OptionChip mode="store" label="Store" />
+                    <OptionChip mode="store" label={isSeller ? "Store" : "Profile"} />
                     <OptionChip mode="saved" label="Saved" />
                     <OptionChip mode="custom" label="New" />
                 </View>
@@ -521,7 +535,7 @@ const Checkout = () => {
                         {storeSnapshot ? (
                             <>
                                 <Text style={ui.addressTitle}>
-                                    Deliver to store address
+                                    {isSeller ? "Deliver to store address" : "Deliver to profile address"}
                                 </Text>
                                 <Text style={ui.addressBody}>
                                     {formatDeliveryAddressLine({
@@ -543,7 +557,9 @@ const Checkout = () => {
                                                 setDefaultDeliveryAddressId(null);
                                                 showAppAlert(
                                                     "সংরক্ষিত",
-                                                    "দোকানের ঠিকানা এখন ডিফল্ট ডেলিভারি ঠিকানা।"
+                                                    isSeller
+                                        ? "দোকানের ঠিকানা এখন ডিফল্ট ডেলিভারি ঠিকানা।"
+                                        : "প্রোফাইলের ঠিকানা এখন ডিফল্ট ডেলিভারি ঠিকানা।"
                                                 );
                                             } catch (e: any) {
                                                 showAppAlert(
@@ -555,7 +571,7 @@ const Checkout = () => {
                                         }}
                                     >
                                         <Text style={ui.inlineLinkText}>
-                                            Set store address as default
+                                            {isSeller ? "Set store address as default" : "Set profile address as default"}
                                         </Text>
                                     </Pressable>
                                 ) : (
@@ -566,8 +582,9 @@ const Checkout = () => {
                             </>
                         ) : (
                             <Text style={ui.addressBody}>
-                                Your store address is incomplete. Use a saved or
-                                new address instead.
+                                {isSeller
+                                    ? "Your store address is incomplete. Use a saved or new address instead."
+                                    : "No address on your profile. Use a saved or new address instead."}
                             </Text>
                         )}
                     </View>

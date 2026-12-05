@@ -12,6 +12,7 @@ import {
   fetchPublicProfileProducts,
 } from "@/lib/catalogApi";
 import { promptLoginRequired } from "@/lib/guestAuth";
+import { accountTypeLabel } from "@/lib/accountType";
 import { isProductListingAccount } from "@/lib/moqRules";
 import { styles as sharedStyles } from "@/styles/profile";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
@@ -149,6 +150,10 @@ const PublicProfile = () => {
     if (!profile) return null;
 
     const listsProducts = isProductListingAccount(profile.store_type);
+    // General users have no store: show their name, not store wording.
+    const displayName = listsProducts
+      ? profile.store_name || "Store"
+      : profile.full_name || profile.store_name || "User";
 
     return (
       <View>
@@ -164,9 +169,14 @@ const PublicProfile = () => {
           />
           <View style={s.storeMeta}>
             <Text style={s.storeName} numberOfLines={2}>
-              {profile.store_name || "Store"}
+              {displayName}
             </Text>
-            {locationLine ? (
+            {!listsProducts ? (
+              <Text style={s.location}>
+                {accountTypeLabel(profile.store_type)}
+              </Text>
+            ) : null}
+            {listsProducts && locationLine ? (
               <Text style={s.location} numberOfLines={1}>
                 {locationLine}
               </Text>
@@ -182,7 +192,8 @@ const PublicProfile = () => {
           </View>
         </View>
 
-        {/* Secondary details — collapsed by default */}
+        {/* Secondary details — sellers only, collapsed by default */}
+        {listsProducts ? (
         <Pressable
           style={s.detailsToggle}
           onPress={() => setDetailsOpen((open) => !open)}
@@ -198,8 +209,9 @@ const PublicProfile = () => {
             ]}
           />
         </Pressable>
+        ) : null}
 
-        {detailsOpen ? (
+        {listsProducts && detailsOpen ? (
           <View style={s.detailsBody}>
             {profile.phone ? (
               <Text style={s.detailLine}>Phone: {profile.phone}</Text>
@@ -231,7 +243,7 @@ const PublicProfile = () => {
           </>
         ) : (
           <Text style={s.emptyCatalog}>
-            This store does not list products
+            এই ব্যবহারকারী পণ্য বিক্রি করেন না
           </Text>
         )}
       </View>
@@ -274,7 +286,9 @@ const PublicProfile = () => {
           />
         </Pressable>
         <Text style={s.headerTitle} numberOfLines={1}>
-          {profile.store_name || "Store"}
+          {listsProducts
+            ? profile.store_name || "Store"
+            : profile.full_name || profile.store_name || "User"}
         </Text>
         <Pressable onPress={() => setMenuVisible(true)} hitSlop={8}>
           <Image

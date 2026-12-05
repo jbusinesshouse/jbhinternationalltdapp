@@ -3,6 +3,7 @@
  * When the API reports courier off / unavailable, screens behave exactly as before.
  */
 import { apiRequest } from "@/lib/api";
+import { useEffect, useState } from "react";
 
 export type CourierCity = { city_id: number; city_name: string };
 export type CourierZone = { zone_id: number; zone_name: string };
@@ -18,6 +19,31 @@ export const emptyCourierLocation = (): CourierLocation => ({ city_id: null, zon
 export type CourierQuote =
   | { available: true; delivery_fee: number; parcel_weight_kg: number }
   | { available: false; reason: string; message: string };
+
+/** Is courier delivery switched on at all? (false → sellers deliver themselves). */
+export async function fetchDeliveryEnabled(): Promise<boolean> {
+  try {
+    const res = await apiRequest<{ enabled: boolean }>("/delivery/config", { auth: false });
+    return Boolean(res.enabled);
+  } catch {
+    return false;
+  }
+}
+
+/** Hook: courier switch, false until loaded / on error. */
+export function useDeliveryEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void fetchDeliveryEnabled().then((v) => {
+      if (alive) setEnabled(v);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return enabled;
+}
 
 export async function fetchCourierAvailable(productId: string): Promise<boolean> {
   try {
