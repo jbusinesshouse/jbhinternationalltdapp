@@ -141,6 +141,11 @@ const PickupAddress = () => {
                                     Pathao এই ঠিকানা থেকে আপনার পার্সেল সংগ্রহ করবে।
                                 </Text>
                             )}
+                            {!locked ? (
+                                <Text style={[s.body, s.note]}>
+                                    পিকআপের আগে Pathao এই মোবাইল নম্বরে ফোন করতে পারে এবং পিকআপ কোড (OTP) এই নম্বরেই পাঠাবে, তাই এমন নম্বর দিন যেটি আপনি ধরেন। ভারী পার্সেল হলে Pathao উপযুক্ত গাড়ি পাঠাবে।
+                                </Text>
+                            ) : null}
                             <TextInput
                                 editable={!locked}
                                 placeholder="যোগাযোগের ব্যক্তির নাম *"
@@ -221,6 +226,7 @@ const s = StyleSheet.create({
     statusBox: { backgroundColor: '#f6f7fb', borderRadius: 10, padding: 12, marginBottom: 12 },
     title: { fontSize: 15, fontWeight: '600', color: '#111', marginBottom: 4 },
     body: { fontSize: 13, color: '#555', lineHeight: 19 },
+    note: { backgroundColor: '#fff4ea', borderRadius: 10, padding: 10, marginBottom: 12, color: '#333' },
     input: {
         borderWidth: 1,
         borderColor: '#ddd',
