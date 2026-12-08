@@ -312,7 +312,7 @@ const Signup = () => {
         setLoading(true)
 
         try {
-            // The API sets status (wholesale accounts start restricted until an admin approves).
+            // The API sets status (new accounts of every type start active).
             await completeSignup({
                 email: pending.email,
                 password,
@@ -369,9 +369,7 @@ const Signup = () => {
 
             showAppAlert(
                 'সফল',
-                storeType === 'wholesale'
-                    ? 'আপনার অ্যাকাউন্ট তৈরি হয়েছে। হোলসেল সেলার অ্যাক্সেস অ্যাডমিন অনুমোদনের পর চালু হবে।'
-                    : storeType === 'general'
+                storeType === 'general'
                         ? 'অ্যাকাউন্ট তৈরি হয়েছে। এখন কেনাকাটা শুরু করুন!'
                         : 'আপনার অ্যাকাউন্ট তৈরি হয়েছে।'
             )

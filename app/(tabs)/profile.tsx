@@ -521,7 +521,7 @@ const Profile = () => {
                             <View style={typeBadge}>
                                 <Text style={typeBadgeText}>
                                     {accountTypeLabel(profile.store_type)}
-                                    {isWholesale && profile.status === 'restricted' ? ' · অনুমোদনের অপেক্ষায়' : ''}
+                                    {profile.status === 'restricted' ? ' · সীমিত' : ''}
                                 </Text>
                             </View>
                             <Pressable
