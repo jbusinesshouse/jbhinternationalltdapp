@@ -181,14 +181,6 @@ const PublicProfile = () => {
                 {locationLine}
               </Text>
             ) : null}
-            {listsProducts ? (
-              <Text style={s.productCount}>
-                {query.trim()
-                  ? `${filteredProducts.length} of ${products.length}`
-                  : products.length}{" "}
-                {products.length === 1 ? "product" : "products"}
-              </Text>
-            ) : null}
           </View>
         </View>
 
@@ -236,8 +228,6 @@ const PublicProfile = () => {
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search products in this store"
-                resultCount={filteredProducts.length}
-                totalCount={products.length}
               />
             ) : null}
           </>
@@ -449,12 +439,6 @@ const s = StyleSheet.create({
     marginTop: 3,
     fontSize: 13,
     color: "#6b7280",
-  },
-  productCount: {
-    marginTop: 4,
-    fontSize: 12,
-    color: "#f5832b",
-    fontWeight: "600",
   },
   detailsToggle: {
     flexDirection: "row",
