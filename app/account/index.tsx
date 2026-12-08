@@ -9,7 +9,7 @@ import { deleteProduct, fetchAccountProducts } from '@/lib/catalogApi'
 import { accountTypeLabel, isGeneralAccount } from '@/lib/accountType'
 import { isProductListingAccount } from '@/lib/moqRules'
 import { styles } from '@/styles/profile'
-import { router, useNavigation } from 'expo-router'
+import { type Href, router, useNavigation } from 'expo-router'
 import React, { useEffect, useMemo, useState } from 'react'
 import {
     ActivityIndicator,
@@ -159,7 +159,12 @@ const Account = () => {
                 {/* INFO */}
                 <View style={s.infoCard}>
                     {!isGeneral ? <InfoRow label="Store Name" value={profile.store_name} /> : null}
-                    <InfoRow label="Phone" value={profile.phone} />
+                    <Pressable onPress={() => router.push('/account/phone' as Href)} style={s.row}>
+                        <Text style={{ color: '#777' }}>Phone</Text>
+                        <Text style={{ fontWeight: '600' }}>
+                            {profile.phone || 'N/A'} <Text style={{ color: '#c2410c' }}>পরিবর্তন ›</Text>
+                        </Text>
+                    </Pressable>
                     {!isGeneral || profile.district ? <InfoRow label="District" value={profile.district} /> : null}
                     {!isGeneral || profile.upazila ? <InfoRow label="Upazila" value={profile.upazila} /> : null}
                     {!isGeneral || profile.address ? <InfoRow label="Address" value={profile.address} /> : null}
