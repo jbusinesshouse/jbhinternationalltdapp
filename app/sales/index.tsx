@@ -2,6 +2,7 @@ import { useSalesOrders } from '@/hooks/useSalesOrders'
 import { styles } from '@/styles/profile'
 import { useNavigation, useRouter } from 'expo-router'
 import React, { useCallback, useState } from 'react'
+import { sellerUnitPrice } from '@/lib/sellerPrice'
 import {
     ActivityIndicator,
     Image,
@@ -130,7 +131,7 @@ const SalesCard = ({ order, onPress }: any) => {
     const totalPrice =
         order.order_items?.reduce(
             (sum: number, item: any) =>
-                sum + item.price_snapshot * item.quantity,
+                sum + sellerUnitPrice(item) * item.quantity,
             0
         ) || 0
 

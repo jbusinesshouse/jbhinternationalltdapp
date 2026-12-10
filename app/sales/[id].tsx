@@ -12,6 +12,7 @@ import { cancelledByLabel } from '@/lib/orderCancel'
 import { styles } from '@/styles/profile'
 import { useLocalSearchParams, useNavigation } from 'expo-router'
 import React, { useEffect, useState } from 'react'
+import { sellerUnitPrice } from '@/lib/sellerPrice'
 import {
     ActivityIndicator,
     Image,
@@ -190,6 +191,10 @@ const SalesDetails = () => {
             0
         ) || 0
 
+    // The seller sees their own price; the buyer pays it plus the JBH service charge.
+    const soldTotal =
+        order.order_items?.reduce((sum: number, item: any) => sum + sellerUnitPrice(item) * item.quantity, 0) || 0
+
     const status = String(order.status).toLowerCase()
     const isCourierOrder = order.delivery_method === 'pathao'
     const courierControlled =
@@ -251,7 +256,7 @@ const SalesDetails = () => {
                     </Text>
 
                     <Text style={s.subText}>
-                        {totalItems} items • ৳{totalPrice.toFixed(2)}
+                        {totalItems} items • ৳{soldTotal.toFixed(2)}
                     </Text>
 
                     <View style={{ marginTop: 10 }}>
@@ -277,7 +282,7 @@ const SalesDetails = () => {
                                 </View>
 
                                 <Text style={s.subText}>
-                                    ৳{item.price_snapshot} × {item.quantity}
+                                    ৳{sellerUnitPrice(item)} × {item.quantity}
                                 </Text>
                             </View>
                         ))}

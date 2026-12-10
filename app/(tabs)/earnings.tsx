@@ -244,6 +244,12 @@ export default function EarningsTab() {
                                     <Text style={es.statValue}>{taka(summary.sales.this_month.total_sold)}</Text>
                                 </View>
                             </View>
+                            {(summary.sales.direct_total ?? 0) > 0 && (
+                                <Text style={[es.text, { marginTop: 10 }]}>
+                                    মোট বিক্রির মধ্যে {taka(summary.sales.direct_total ?? 0)} আগের অর্ডারের, যার টাকা আপনি ক্রেতার কাছ থেকে
+                                    সরাসরি পেয়েছেন। এটি তোলা যাবে না।
+                                </Text>
+                            )}
                             <Text style={[es.muted, { marginTop: 8 }]}>
                                 শুধু ডেলিভারি হওয়া অর্ডার গোনা হয়। টাকার হিসাব আপনার পণ্যের দামে, JBH সার্ভিস চার্জ ও ডেলিভারি চার্জ ছাড়া।
                             </Text>
