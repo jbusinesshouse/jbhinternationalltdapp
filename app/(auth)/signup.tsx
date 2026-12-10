@@ -1,5 +1,6 @@
 import AccountTypePicker from '@/components/account/AccountTypePicker'
 import OtpCodeInput, { useCountdown } from '@/components/account/OtpCodeInput'
+import PasswordInput from '@/components/ui/PasswordInput'
 import { showAppAlert } from '@/context/AppAlertContext'
 import { AccountType, requiresStoreDetails } from '@/lib/accountType'
 import { useAuth } from '@/hooks/useAuth'
@@ -424,19 +425,17 @@ const Signup = () => {
                     </>
                 ) : null}
 
-                <TextInput
+                <PasswordInput
                     style={styles.input}
                     placeholder="Password"
                     placeholderTextColor="#9CA3AF"
-                    secureTextEntry
                     value={password}
                     onChangeText={setPassword}
                 />
-                <TextInput
+                <PasswordInput
                     style={styles.input}
                     placeholder="Confirm Password"
                     placeholderTextColor="#9CA3AF"
-                    secureTextEntry
                     value={confirmPassword}
                     onChangeText={setConfirmPassword}
                 />

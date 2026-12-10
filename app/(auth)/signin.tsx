@@ -1,7 +1,8 @@
+import PasswordInput from '@/components/ui/PasswordInput'
 import { showAppAlert } from '@/context/AppAlertContext'
 import { setPendingReturnTo } from '@/lib/guestAuth'
 import { supabase } from '@/lib/supabase'
-import { useLocalSearchParams, useRouter } from 'expo-router'
+import { type Href, useLocalSearchParams, useRouter } from 'expo-router'
 import React, { useEffect, useState } from 'react'
 import {
     ActivityIndicator,
@@ -83,14 +84,17 @@ export default function Signin() {
                     onChangeText={setEmail}
                 />
 
-                <TextInput
+                <PasswordInput
                     style={styles.input}
                     placeholder="Password"
                     placeholderTextColor="#9CA3AF"
-                    secureTextEntry
                     value={password}
                     onChangeText={setPassword}
                 />
+
+                <TouchableOpacity onPress={() => router.push('/(auth)/forgotPassword' as Href)}>
+                    <Text style={styles.forgot}>পাসওয়ার্ড ভুলে গেছেন?</Text>
+                </TouchableOpacity>
 
                 <TouchableOpacity style={styles.button} onPress={handleSignin}>
                     {loading ? (
@@ -154,6 +158,13 @@ const styles = StyleSheet.create({
         fontSize: 15,
         color: '#000000',
         backgroundColor: '#ffffff',
+    },
+    forgot: {
+        color: '#f5832b',
+        fontSize: 14,
+        fontWeight: '600',
+        textAlign: 'right',
+        marginBottom: 12,
     },
     button: {
         backgroundColor: '#000',
