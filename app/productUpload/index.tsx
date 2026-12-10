@@ -35,12 +35,12 @@ import { supabase } from '@/lib/supabase';
 import { buyerPriceServiceChargeHint } from '@/lib/serviceCharge';
 import { styles } from '@/styles/productUpload';
 import Feather from '@expo/vector-icons/Feather';
-import { useDeliveryEnabled } from '@/lib/courier';
+import { fetchPickupStore, useDeliveryEnabled } from '@/lib/courier';
 import BecomeSellerCard from '@/components/account/BecomeSellerCard';
 import { isGeneralAccount } from '@/lib/accountType';
 import { Picker } from '@react-native-picker/picker';
 import * as ImagePicker from 'expo-image-picker';
-import { useNavigation, useRouter } from 'expo-router';
+import { type Href, useNavigation, useRouter } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
@@ -121,6 +121,24 @@ const ProductUpload = () => {
     const [weightKg, setWeightKg] = useState('');
     // Weight only feeds courier pricing; hidden while sellers deliver themselves.
     const deliveryEnabled = useDeliveryEnabled();
+    // New products need a submitted Pathao pickup address first (every order ships with Pathao).
+    const [pickupNeeded, setPickupNeeded] = useState(false);
+    const checkPickup = React.useCallback(() => {
+        fetchPickupStore()
+            .then((res) => {
+                const ok = res.store && res.store.status !== 'rejected' && res.store.status !== 'disabled';
+                setPickupNeeded(Boolean(res.enabled) && !ok);
+            })
+            .catch(() => {
+                // The API enforces the rule on upload anyway.
+            });
+    }, []);
+    useEffect(() => {
+        checkPickup();
+        // Re-check when the seller comes back from the pickup address screen.
+        const unsub = navigation.addListener('focus', checkPickup);
+        return unsub;
+    }, [navigation, checkPickup]);
     const [description, setDescription] = useState('');
     const [variants, setVariants] = useState<Variant[]>([]);
 
@@ -377,6 +395,7 @@ const ProductUpload = () => {
                       : profile.status;
             return `আপনার অ্যাকাউন্ট এখন ${statusBn}। প্রোডাক্ট আপলোড করা যাবে না।`;
         }
+        if (pickupNeeded) return 'প্রোডাক্ট আপলোডের আগে আপনার Pathao পিকআপ ঠিকানা দিন।';
         if (!mainImage) return 'প্রধান ছবি আপলোড করুন।';
         if (!name.trim()) return 'প্রোডাক্টের নাম লিখুন।';
         if (!parentCategoryId) return 'মূল ক্যাটাগরি সিলেক্ট করুন।';
@@ -580,7 +599,7 @@ const ProductUpload = () => {
     };
 
     const submitDisabled =
-        isSubmitting || accountBlocked || !canListProducts || !profile;
+        isSubmitting || accountBlocked || !canListProducts || !profile || pickupNeeded;
 
     if (!profileChecked) {
         return (
@@ -640,6 +659,20 @@ const ProductUpload = () => {
                 keyboardShouldPersistTaps="handled"
                 removeClippedSubviews={false}
             >
+                {pickupNeeded ? (
+                    <View style={{ margin: 16, marginBottom: 0, padding: 14, borderRadius: 14, backgroundColor: '#FFF1D6' }}>
+                        <Text style={{ color: '#8A4B00', fontWeight: '700', marginBottom: 4 }}>আগে পিকআপ ঠিকানা দিন</Text>
+                        <Text style={{ color: '#8A4B00', marginBottom: 10 }}>
+                            প্রতিটি অর্ডার Pathao হোম ডেলিভারিতে যায়। Pathao যেখান থেকে পার্সেল নেবে সেই ঠিকানা না দেওয়া পর্যন্ত নতুন প্রোডাক্ট আপলোড করা যাবে না।
+                        </Text>
+                        <Pressable
+                            onPress={() => router.push('/pickupAddress' as Href)}
+                            style={{ alignSelf: 'flex-start', backgroundColor: '#f5832b', paddingVertical: 8, paddingHorizontal: 14, borderRadius: 10 }}
+                        >
+                            <Text style={{ color: '#fff', fontWeight: '700' }}>পিকআপ ঠিকানা দিন</Text>
+                        </Pressable>
+                    </View>
+                ) : null}
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Product Media</Text>
                     {pickingImages ? (
@@ -874,7 +907,9 @@ const ProductUpload = () => {
                                     ? "Account Frozen"
                                     : profile?.status === 'restricted'
                                         ? "Upload Restricted"
-                                        : "Upload Product"}
+                                        : pickupNeeded
+                                            ? "আগে পিকআপ ঠিকানা দিন"
+                                            : "Upload Product"}
                             </Text>
                         )}
                     </Pressable>

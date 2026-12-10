@@ -9,6 +9,7 @@ import {
     chatBlockMessage,
 } from "@/lib/accountStatus";
 import { fetchProductDetail } from "@/lib/catalogApi";
+import { fetchCourierAvailability, orderingBlockedMessage } from "@/lib/courier";
 import { findOrCreateChatRoom } from "@/lib/chat";
 import { promptLoginRequired } from "@/lib/guestAuth";
 import {
@@ -232,14 +233,23 @@ const ProductPreview = () => {
 
     /* ================= INIT ================= */
 
+    // Every order ships with Pathao: a seller whose pickup isn't ready can't take orders yet.
+    const [orderingBlocked, setOrderingBlocked] = useState<string | null>(null);
+    const checkOrdering = async () => {
+        if (!id) return;
+        setOrderingBlocked(orderingBlockedMessage(await fetchCourierAvailability(String(id))));
+    };
+
     useEffect(() => {
         fetchProduct();
         fetchReviews();
+        void checkOrdering();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
     const onRefresh = async () => {
         setRefreshing(true);
-        await Promise.all([fetchProduct(), fetchReviews()]);
+        await Promise.all([fetchProduct(), fetchReviews(), checkOrdering()]);
         setRelatedRefreshKey((k) => k + 1);
         setRefreshing(false);
     };
@@ -868,10 +878,14 @@ const ProductPreview = () => {
                     style={[
                         styles.productActOrder,
                         isOwnProduct && { width: '100%' },
-                        !canBuy(profile?.status) && { backgroundColor: "#ccc" },
+                        (!canBuy(profile?.status) || orderingBlocked) && { backgroundColor: "#ccc" },
                     ]}
                     disabled={!canBuy(profile?.status)}
                     onPress={() => {
+                        if (orderingBlocked) {
+                            showAppAlert('অর্ডার করা যাবে না', orderingBlocked);
+                            return;
+                        }
                         if (!user) {
                             promptLoginRequired(
                                 'অর্ডার করতে সাইন ইন করুন।',
@@ -928,7 +942,7 @@ const ProductPreview = () => {
                     }}
                 >
                     <Text style={styles.productActOrderText}>
-                        {!canBuy(profile?.status) ? "Account Frozen" : "Order Now"}
+                        {!canBuy(profile?.status) ? "Account Frozen" : orderingBlocked ? "অর্ডার বন্ধ" : "Order Now"}
                     </Text>
                 </Pressable>
             </View>

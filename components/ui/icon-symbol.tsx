@@ -23,6 +23,8 @@ const MAPPING = {
     'info.circle.fill': 'info',
     'chevron.left.forwardslash.chevron.right': 'code',
     'chevron.right': 'chevron-right',
+    'list.bullet.rectangle': 'receipt-long',
+    'wallet.pass': 'account-balance-wallet',
 } as IconMapping;
 
 const MAPPINGSECOND = {

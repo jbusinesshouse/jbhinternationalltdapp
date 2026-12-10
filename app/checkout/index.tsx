@@ -20,7 +20,9 @@ import {
     CourierLocation,
     CourierQuote,
     emptyCourierLocation,
-    fetchCourierAvailable,
+    fetchCourierAvailability,
+    orderingBlockedMessage,
+    type CourierAvailability,
     fetchCourierQuote,
 } from "@/lib/courier";
 import { goToSignIn } from "@/lib/guestAuth";
@@ -198,7 +200,12 @@ const Checkout = () => {
         }
         return sum;
     }, [parsed]);
-    const [courierEnabled, setCourierEnabled] = useState(false);
+    // Pathao is required for every order while the API has it switched on.
+    const [courierAvailability, setCourierAvailability] = useState<CourierAvailability | null>(null);
+    const [courierChecked, setCourierChecked] = useState(false);
+    const courierEnabled = Boolean(courierAvailability?.available);
+    /** Seller's Pathao delivery isn't ready: this product cannot be ordered yet. */
+    const orderingBlocked = orderingBlockedMessage(courierAvailability);
     const [courierLocation, setCourierLocation] =
         useState<CourierLocation>(emptyCourierLocation());
     const [quoteResult, setQuoteResult] = useState<{
@@ -210,7 +217,10 @@ const Checkout = () => {
 
     useEffect(() => {
         if (!productId) return;
-        void fetchCourierAvailable(productId).then(setCourierEnabled);
+        void fetchCourierAvailability(productId).then((a) => {
+            setCourierAvailability(a);
+            setCourierChecked(true);
+        });
     }, [productId]);
 
     const quoteKey =
@@ -250,10 +260,10 @@ const Checkout = () => {
     const courierQuote =
         quoteResult && quoteResult.key === quoteKey ? quoteResult.quote : null;
     const quoting = quoteKey !== null && courierQuote === null;
-    // Seller not ready etc. → order proceeds as before (seller arranges delivery).
-    const courierUnavailableForProduct =
+    // No home delivery to the chosen area, etc.: the buyer must pick another area (no manual fallback).
+    const courierUnavailableForArea =
         courierQuote !== null && !courierQuote.available && courierQuote.reason !== "error";
-    const useCourier = courierEnabled && !courierUnavailableForProduct;
+    const useCourier = courierEnabled;
     const courierFee = courierQuote?.available ? courierQuote.delivery_fee : 0;
 
     if (authLoading || !user) {
@@ -317,6 +327,18 @@ const Checkout = () => {
             showAppAlert("তথ্য অসম্পূর্ণ", "যোগাযোগের প্রয়োজনীয় তথ্য পূরণ করুন।");
             return;
         }
+        if (!courierChecked) {
+            showAppAlert("অপেক্ষা করুন", "ডেলিভারির তথ্য লোড হচ্ছে।");
+            return;
+        }
+        if (!courierAvailability) {
+            showAppAlert("সমস্যা", "ডেলিভারির তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।");
+            return;
+        }
+        if (orderingBlocked) {
+            showAppAlert("অর্ডার করা যাবে না", orderingBlocked);
+            return;
+        }
 
         const delivery = resolveDeliverySnapshot();
         if (!delivery) {
@@ -354,6 +376,10 @@ const Checkout = () => {
                 return;
             }
             if (!courierQuote?.available) {
+                if (courierUnavailableForArea && courierQuote && !courierQuote.available) {
+                    showAppAlert("হোম ডেলিভারি নেই", courierQuote.message);
+                    return;
+                }
                 showAppAlert(
                     "অপেক্ষা করুন",
                     quoting
@@ -780,9 +806,7 @@ const Checkout = () => {
                             </Text>
                         ) : courierQuote ? (
                             <Text style={{ color: "#8A4B00", marginTop: 4 }}>
-                                {courierUnavailableForProduct
-                                    ? `${courierQuote.message} (বিক্রেতা নিজে ডেলিভারির ব্যবস্থা করবেন)`
-                                    : courierQuote.message}
+                                {courierQuote.message}
                             </Text>
                         ) : null}
                         {useCourier && courierQuote?.available ? (
@@ -797,7 +821,17 @@ const Checkout = () => {
                     </View>
                 ) : null}
 
-                <Pressable style={ui.btn} onPress={handleSubmit}>
+                {orderingBlocked ? (
+                    <View style={[ui.addressCard, { marginBottom: 16, backgroundColor: "#FFF1D6" }]}>
+                        <Text style={{ color: "#8A4B00", fontWeight: "600" }}>{orderingBlocked}</Text>
+                    </View>
+                ) : null}
+
+                <Pressable
+                    style={[ui.btn, orderingBlocked ? { opacity: 0.45 } : null]}
+                    onPress={handleSubmit}
+                    disabled={loading || Boolean(orderingBlocked)}
+                >
                     {loading ? (
                         <ActivityIndicator color="#fff" />
                     ) : (

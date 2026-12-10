@@ -20,7 +20,7 @@ type Props = {
 
 /**
  * Home shortcuts to existing app routes (no duplicate category browse).
- * Any account can open My Orders; wholesalers also get Sales via profile/hub.
+ * Any account can open My Orders; sellers also get Sales in the Orders tab.
  */
 export default function QuickActionsRow({ onBrowseSellers }: Props) {
   const { profile } = useProfile();
@@ -37,7 +37,7 @@ export default function QuickActionsRow({ onBrowseSellers }: Props) {
           onBrowseSellers();
           return;
         }
-        router.push("/(tabs)/hub");
+        router.push("/(tabs)");
       },
     },
     {

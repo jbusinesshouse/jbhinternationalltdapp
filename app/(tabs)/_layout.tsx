@@ -1,8 +1,13 @@
 import { IconSymbol, IconSymbolSecond } from '@/components/ui/icon-symbol'
+import { useProfile } from '@/hooks/useProfile'
+import { isSellerAccount } from '@/lib/accountType'
 import { Tabs } from 'expo-router'
 import React from 'react'
 
 const TabLayout = () => {
+    // Earnings is a seller-only tab; everyone else never sees it.
+    const { profile } = useProfile()
+    const isSeller = isSellerAccount(profile?.store_type)
     return (
         <Tabs
             screenOptions={{
@@ -33,12 +38,18 @@ const TabLayout = () => {
                 }}
             />
             <Tabs.Screen
-                name="hub"
+                name="ordersTab"
                 options={{
-                    title: 'Hub',
-                    tabBarIcon: ({ color }) => (
-                        <IconSymbol size={28} name="info.circle.fill" color={color} />
-                    ),
+                    title: 'Orders',
+                    tabBarIcon: ({ color }) => <IconSymbol size={28} name="list.bullet.rectangle" color={color} />,
+                }}
+            />
+            <Tabs.Screen
+                name="earnings"
+                options={{
+                    href: isSeller ? undefined : null,
+                    title: 'Earnings',
+                    tabBarIcon: ({ color }) => <IconSymbol size={28} name="wallet.pass" color={color} />,
                 }}
             />
             <Tabs.Screen

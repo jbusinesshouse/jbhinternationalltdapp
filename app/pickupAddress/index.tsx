@@ -22,7 +22,7 @@ import {
 
 const LOCKED: PickupStore['status'][] = ['approved', 'awaiting_pathao', 'active']
 
-/** Seller's Pathao pickup address (one per seller, after the first product). */
+/** Seller's Pathao pickup address (one per seller; required before uploading new products). */
 const PickupAddress = () => {
     const navigation = useNavigation()
     const router = useRouter()

@@ -46,6 +46,11 @@ export function routeForNotification(
         return { kind: 'path', path: '/(tabs)/profile' }
     }
 
+    // Withdrawal paid / rejected → the seller's Earnings tab.
+    if (type === 'seller_withdrawal') {
+        return { kind: 'path', path: '/(tabs)/earnings' }
+    }
+
     if (!orderId || !type) return { kind: 'none' }
 
     if (type === 'order_review_request') {

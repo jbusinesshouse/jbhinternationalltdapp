@@ -12,7 +12,7 @@ import {
     View
 } from 'react-native'
 
-const Orders = () => {
+export const Orders = ({ embedded = false }: { embedded?: boolean }) => {
     const navigation = useNavigation()
     const router = useRouter()
 
@@ -46,19 +46,21 @@ const Orders = () => {
 
     return (
         <View style={{ flex: 1 }}>
-            {/* Header */}
-            <View style={styles.header}>
-                <Pressable onPress={() => navigation.goBack()}>
-                    <Image
-                        source={require('@/assets/images/icons/chevron-right.png')}
-                        style={styles.backIcon}
-                    />
-                </Pressable>
+            {/* Header (the Orders tab shows its own) */}
+            {!embedded && (
+                <View style={styles.header}>
+                    <Pressable onPress={() => navigation.goBack()}>
+                        <Image
+                            source={require('@/assets/images/icons/chevron-right.png')}
+                            style={styles.backIcon}
+                        />
+                    </Pressable>
 
-                <Text style={styles.headerTitle}>Orders</Text>
+                    <Text style={styles.headerTitle}>Orders</Text>
 
-                <View style={{ width: 30 }} />
-            </View>
+                    <View style={{ width: 30 }} />
+                </View>
+            )}
 
             {/* SCROLL + REFRESH */}
             <ScrollView
