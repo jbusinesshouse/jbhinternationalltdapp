@@ -30,6 +30,7 @@ import {
     Pressable,
     RefreshControl,
     ScrollView,
+    type ScrollViewInstance,
     Text,
     TextInput,
     useWindowDimensions,
@@ -114,7 +115,7 @@ const ProductPreview = () => {
     const { width, height } = useWindowDimensions();
     const navigation = useNavigation();
     const insets = useSafeAreaInsets();
-    const galleryScrollRef = useRef<ScrollView>(null);
+    const galleryScrollRef = useRef<ScrollViewInstance>(null);
 
     const [activeColor, setActiveColor] = useState(0);
     const [searchVal, setSearchVal] = useState("");

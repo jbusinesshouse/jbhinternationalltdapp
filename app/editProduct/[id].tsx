@@ -95,6 +95,7 @@ const EditProduct = () => {
     const localImageUrisRef = useRef<string[]>([]);
 
     const [availableSizes, setAvailableSizes] = useState<DbSize[]>([]);
+    const [loadingSizes, setLoadingSizes] = useState(false);
     const [categories, setCategories] = useState<Category[]>([]);
     const [filteredSubcategories, setFilteredSubcategories] = useState<Subcategory[]>([]);
 
@@ -151,15 +152,18 @@ const EditProduct = () => {
         }
 
         const requestId = ++sizesRequestIdRef.current;
+        setLoadingSizes(true);
 
         const run = async () => {
             try {
                 const data = await fetchSizesApi(parentCategory.toLowerCase());
                 if (requestId !== sizesRequestIdRef.current) return;
                 setAvailableSizes(data as DbSize[]);
+                setLoadingSizes(false);
             } catch {
                 if (requestId !== sizesRequestIdRef.current) return;
                 setAvailableSizes([]);
+                setLoadingSizes(false);
             }
         };
 
@@ -698,6 +702,7 @@ const EditProduct = () => {
 
                             <Text style={[styles.sectionTitle, { fontSize: 12 }]}>Select Sizes:</Text>
                             <View style={styles.sizesRow}>
+                                {loadingSizes && <ActivityIndicator size="small" color="#111827" />}
                                 {availableSizes.map(size => {
                                     const isSelected = variant.sizes.some(s => s.size_id === size.id);
 

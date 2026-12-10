@@ -15,6 +15,7 @@ import {
   Text,
   UIManager,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
@@ -81,8 +82,8 @@ export default function HomeCategories({
   const [subcategories, setSubcategories] = useState<HomeSubcategory[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const catScrollRef = useRef<ScrollView>(null);
-  const subScrollRef = useRef<ScrollView>(null);
+  const catScrollRef = useRef<ScrollViewInstance>(null);
+  const subScrollRef = useRef<ScrollViewInstance>(null);
   const catScrollXRef = useRef(0);
   const subScrollXRef = useRef(0);
 

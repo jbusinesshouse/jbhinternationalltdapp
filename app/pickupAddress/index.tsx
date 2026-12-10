@@ -8,7 +8,7 @@ import {
     PickupStore,
     savePickupStore,
 } from '@/lib/courier'
-import { useNavigation, useRouter } from 'expo-router'
+import { useRouter } from 'expo-router'
 import React, { useEffect, useState } from 'react'
 import {
     ActivityIndicator,
@@ -23,8 +23,14 @@ import {
 const LOCKED: PickupStore['status'][] = ['approved', 'awaiting_pathao', 'active']
 
 /** Seller's Pathao pickup address (one per seller; required before uploading new products). */
-const PickupAddress = () => {
-    const navigation = useNavigation()
+type Props = {
+    /** Shown as a blocking screen: no back button. */
+    gate?: boolean
+    onSubmitted?: () => void
+    footer?: React.ReactNode
+}
+
+const PickupAddress = ({ gate, onSubmitted, footer }: Props) => {
     const router = useRouter()
     const [loading, setLoading] = useState(true)
     const [enabled, setEnabled] = useState(false)
@@ -33,7 +39,6 @@ const PickupAddress = () => {
     const [form, setForm] = useState({
         contact_name: '',
         contact_number: '',
-        secondary_contact: '',
         address: '',
     })
     const [location, setLocation] = useState<CourierLocation>(emptyCourierLocation())
@@ -45,7 +50,6 @@ const PickupAddress = () => {
         setForm({
             contact_name: s.contact_name,
             contact_number: s.contact_number,
-            secondary_contact: s.secondary_contact ?? '',
             address: s.address,
         })
         setLocation({ city_id: s.city_id, zone_id: s.zone_id, area_id: s.area_id })
@@ -82,13 +86,13 @@ const PickupAddress = () => {
             const res = await savePickupStore({
                 contact_name: form.contact_name.trim(),
                 contact_number: form.contact_number.trim(),
-                secondary_contact: form.secondary_contact.trim() || null,
                 address: form.address.trim(),
                 city_id: location.city_id,
                 zone_id: location.zone_id,
                 area_id: location.area_id,
             })
             applyStore(res.store)
+            onSubmitted?.()
             showAppAlert('জমা হয়েছে', 'অনুমোদন হলে আপনাকে নোটিফিকেশন পাঠানো হবে।')
         } catch (e: any) {
             showAppAlert('সমস্যা', e?.message || 'জমা দেওয়া যায়নি।')
@@ -100,9 +104,13 @@ const PickupAddress = () => {
     return (
         <View style={{ flex: 1, backgroundColor: '#f6f7fb' }}>
             <View style={s.header}>
-                <Pressable onPress={() => navigation.goBack()} hitSlop={10}>
-                    <Text style={s.back}>‹</Text>
-                </Pressable>
+                {gate ? (
+                    <View style={{ width: 24 }} />
+                ) : (
+                    <Pressable onPress={() => router.back()} hitSlop={10}>
+                        <Text style={s.back}>‹</Text>
+                    </Pressable>
+                )}
                 <Text style={s.headerTitle}>কুরিয়ার পিকআপ ঠিকানা</Text>
                 <View style={{ width: 24 }} />
             </View>
@@ -164,15 +172,6 @@ const PickupAddress = () => {
                                 onChangeText={(v) => setForm((f) => ({ ...f, contact_number: v }))}
                                 style={s.input}
                             />
-                            <TextInput
-                                editable={!locked}
-                                placeholder="বিকল্প নম্বর (ঐচ্ছিক)"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="phone-pad"
-                                value={form.secondary_contact}
-                                onChangeText={(v) => setForm((f) => ({ ...f, secondary_contact: v }))}
-                                style={s.input}
-                            />
                             {!locked ? (
                                 <CourierLocationPickers
                                     value={location}
@@ -202,6 +201,7 @@ const PickupAddress = () => {
                             ) : null}
                         </View>
                     )}
+                    {footer}
                 </ScrollView>
             )}
         </View>

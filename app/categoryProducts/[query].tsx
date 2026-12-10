@@ -209,7 +209,7 @@ export default function CategoryProducts() {
               <Text style={styles.sponsoredHint}>
                 Promoted products shown first · refreshed randomly
               </Text>
-            ) : null
+            ) : undefined
           }
           ListFooterComponent={listFooter}
           refreshControl={

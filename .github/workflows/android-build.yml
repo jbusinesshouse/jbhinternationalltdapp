@@ -15,11 +15,11 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      # ✅ Setup Node 20 FIRST before anything else
+      # ✅ Setup Node 24 FIRST before anything else
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       # ✅ Setup Java before installs
@@ -75,7 +75,7 @@ jobs:
           node --version
           echo $PATH
 
-      # ✅ Explicitly pass node binary so Gradle uses Node 20, not system default
+      # ✅ Explicitly pass node binary so Gradle uses Node 24, not system default
       - name: Build AAB
         env:
           MYAPP_UPLOAD_STORE_PASSWORD: ${{ secrets.MYAPP_UPLOAD_STORE_PASSWORD }}

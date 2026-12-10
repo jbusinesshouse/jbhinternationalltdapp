@@ -1,3 +1,4 @@
+import PickupRequiredGate from '@/components/delivery/PickupRequiredGate'
 import NotificationPermissionModal from '@/components/NotificationPermissionModal'
 import UpdateRequiredScreen from '@/components/UpdateRequiredScreen'
 import { AppAlertProvider } from '@/context/AppAlertContext'
@@ -71,6 +72,8 @@ function RootLayoutNav() {
         <Stack.Screen name="search/[query]" />
         <Stack.Screen name="messages/[id]" />
       </Stack>
+
+      {!updateRequired && <PickupRequiredGate />}
 
       {!updateRequired && <NotificationPermissionModal />}
 

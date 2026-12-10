@@ -147,7 +147,7 @@ const PublicProfile = () => {
   }, [profile]);
 
   const listHeader = useMemo(() => {
-    if (!profile) return null;
+    if (!profile) return undefined;
 
     const listsProducts = isProductListingAccount(profile.store_type);
     // General users have no store: show their name, not store wording.

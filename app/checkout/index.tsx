@@ -538,14 +538,6 @@ const Checkout = () => {
                     keyboardType="phone-pad"
                 />
 
-                <TextInput
-                    placeholder="Email (optional)"
-                    placeholderTextColor="#9CA3AF"
-                    value={form.email}
-                    onChangeText={(v) => handleChange("email", v)}
-                    style={ui.input}
-                />
-
                 <Text style={[ui.sectionLabel, { marginTop: 8 }]}>
                     Delivery address
                 </Text>

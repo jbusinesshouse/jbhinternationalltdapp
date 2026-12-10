@@ -1,3 +1,4 @@
+import { apiRequest } from '@/lib/api'
 import Constants from 'expo-constants'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState, Linking, Platform } from 'react-native'
@@ -22,16 +23,38 @@ function canUseInAppUpdates() {
   return true
 }
 
+/** True when the server says this build is too old. Null = could not tell. */
+async function isBelowServerMinimum(): Promise<boolean | null> {
+  if (Platform.OS !== 'android' || __DEV__) return null
+  const current = Number(Constants.expoConfig?.android?.versionCode)
+  if (!current) return null
+  try {
+    const config = await apiRequest<{ android?: { min_version_code?: number } }>(
+      '/app-config',
+      { auth: false }
+    )
+    return current < Number(config.android?.min_version_code ?? 0)
+  } catch {
+    return null
+  }
+}
+
 /**
- * Hard update wall: when Google Play has a newer version, `updateRequired`
- * stays true until the user installs it. Check failures (offline, timeout)
- * never block the app.
+ * Hard update wall: when the server's minimum version is above this build, or
+ * Google Play has a newer version, `updateRequired` stays true until the user
+ * installs it. Check failures (offline, timeout) never block the app.
  */
 export default function useAppUpdate() {
-  const [updateRequired, setUpdateRequired] = useState(false)
+  const [playRequired, setUpdateRequired] = useState(false)
+  const [serverRequired, setServerRequired] = useState(false)
   const checking = useRef(false)
 
-  const runCheck = useCallback(async () => {
+  const checkServer = useCallback(async () => {
+    const tooOld = await isBelowServerMinimum()
+    if (tooOld !== null) setServerRequired(tooOld)
+  }, [])
+
+  const runPlayCheck = useCallback(async () => {
     if (!canUseInAppUpdates() || checking.current) return
     checking.current = true
 
@@ -66,8 +89,16 @@ export default function useAppUpdate() {
     }
   }, [])
 
+  const runCheck = useCallback(async () => {
+    await Promise.all([checkServer(), runPlayCheck()])
+  }, [checkServer, runPlayCheck])
+
   useEffect(() => {
-    if (!canUseInAppUpdates()) return
+    void checkServer()
+  }, [checkServer])
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || __DEV__) return
 
     const timer = setTimeout(runCheck, UPDATE_CHECK_DELAY_MS)
     // Re-check on resume so dismissing the Play dialog cannot bypass the wall.
@@ -91,5 +122,5 @@ export default function useAppUpdate() {
     }
   }, [])
 
-  return { updateRequired, retry: runCheck, openStore }
+  return { updateRequired: playRequired || serverRequired, retry: runCheck, openStore }
 }

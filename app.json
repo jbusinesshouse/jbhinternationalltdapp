@@ -2,7 +2,7 @@
   "expo": {
     "name": "JBH International Limited",
     "slug": "j-business-house",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "jbusinesshouse",
@@ -24,7 +24,7 @@
       "blockedPermissions": ["android.permission.RECORD_AUDIO"],
       "package": "com.jbh.internationallimited",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 10
+      "versionCode": 11
     },
     "web": {
       "output": "static",
@@ -72,7 +72,8 @@
         "expo-build-properties",
         {
           "android": {
-            "extraProperties": {
+            "enableMinifyInReleaseBuilds": false,
+              "extraProperties": {
               "MYAPP_UPLOAD_STORE_FILE": "upload-keystore.jks"
             }
           }

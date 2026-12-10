@@ -107,6 +107,7 @@ const ProductUpload = () => {
     const canUseUploadForm = !!profile && canListProducts && !accountBlocked;
 
     const [availableSizes, setAvailableSizes] = useState<DbSize[]>([]);
+    const [loadingSizes, setLoadingSizes] = useState(false);
 
     const [mainImage, setMainImage] = useState<string | null>(null);
     const [images, setImages] = useState<string[]>([]);
@@ -350,16 +351,19 @@ const ProductUpload = () => {
         }
 
         const requestId = ++sizesRequestIdRef.current;
+        setLoadingSizes(true);
 
         const loadSizes = async (): Promise<void> => {
             try {
                 const data = await fetchSizesApi(parentCategory.toLowerCase());
                 if (requestId !== sizesRequestIdRef.current) return;
                 setAvailableSizes(data as DbSize[]);
+                setLoadingSizes(false);
             } catch (error) {
                 if (__DEV__) console.error(error);
                 if (requestId !== sizesRequestIdRef.current) return;
                 setAvailableSizes([]);
+                setLoadingSizes(false);
             }
         };
 
@@ -850,6 +854,7 @@ const ProductUpload = () => {
 
                             <Text style={[styles.sectionTitle, { fontSize: 12 }]}>Select Sizes:</Text>
                             <View style={styles.sizesRow}>
+                                {loadingSizes && <ActivityIndicator size="small" color="#111827" />}
                                 {availableSizes.map(size => {
                                     const isSelected = variant.sizes.some(s => s.size_id === size.id);
                                     return (

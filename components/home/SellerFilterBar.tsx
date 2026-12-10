@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from "react-native";
 import type { SellerListItem } from "@/lib/catalogApi";
 import { router } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
@@ -35,7 +36,7 @@ export default function SellerFilterBar({
   onSelectSeller,
   onNestedHorizontalFocus,
 }: SellerFilterBarProps) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollXRef = useRef(0);
 
   const rememberScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
