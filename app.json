@@ -2,7 +2,7 @@
   "expo": {
     "name": "JBH International Limited",
     "slug": "j-business-house",
-    "version": "1.0.9",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "jbusinesshouse",
@@ -24,7 +24,7 @@
       "blockedPermissions": ["android.permission.RECORD_AUDIO"],
       "package": "com.jbh.internationallimited",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 11
+      "versionCode": 12
     },
     "web": {
       "output": "static",
