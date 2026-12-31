@@ -43,7 +43,9 @@ function statusText(call: CallState, now: number): string {
     if (call.phase === 'calling') return 'রিং হচ্ছে...'
     if (call.phase === 'connecting') return 'যুক্ত হচ্ছে...'
     if (call.phase === 'reconnecting') return 'পুনরায় যুক্ত হচ্ছে...'
-    return call.connectedAt ? formatDuration(Math.max(0, (now - call.connectedAt) / 1000)) : ''
+    if (!call.connectedAt) return ''
+    const elapsed = Math.min(Math.max(0, (now - call.connectedAt) / 1000), call.maxSeconds)
+    return `${formatDuration(elapsed)} / ${formatDuration(call.maxSeconds)}`
 }
 
 const Control = ({ icon, label, active, onPress }: { icon: string; label: string; active?: boolean; onPress: () => void }) => (
@@ -64,6 +66,8 @@ function CallScreen({ call }: { call: CallState }) {
     }, [])
 
     const status = statusText(call, now)
+    const secondsLeft = call.connectedAt ? Math.ceil(call.maxSeconds - (now - call.connectedAt) / 1000) : null
+    const warning = secondsLeft !== null && secondsLeft <= 20 ? `আর ${Math.max(secondsLeft, 0)} সেকেন্ড বাকি` : null
 
     if (call.minimized) {
         return (
@@ -114,6 +118,7 @@ function CallScreen({ call }: { call: CallState }) {
                     <Text numberOfLines={2} style={styles.name}>{call.peer.name}</Text>
                     <Text style={styles.status}>{status}</Text>
                     {call.note ? <Text style={styles.note}>{call.note}</Text> : null}
+                    {warning ? <Text style={styles.note}>{warning}</Text> : null}
                 </View>
 
                 <View style={[styles.controls, { paddingBottom: insets.bottom + 30 }]}>

@@ -28,6 +28,8 @@ export type CallState = {
     kind: CallKind
     peer: CallPeer
     connectedAt: number | null
+    /** Longest this call may last, as the server says. */
+    maxSeconds: number
     muted: boolean
     speaker: boolean
     cameraOn: boolean
@@ -55,6 +57,10 @@ const RING_MS = 46_000
 /** How long to wait for a dropped person to come back. */
 const REJOIN_MS = 20_000
 const POOR_NETWORK_MS = 10_000
+/** Used if the server doesn't say. */
+const DEFAULT_MAX_SECONDS = 120
+/** A call ending this close to the limit ran out of time, whoever's phone cut it. */
+const LIMIT_MARGIN_MS = 5_000
 
 let state: CallState | null = null
 let session: Session | null = null
@@ -91,6 +97,7 @@ function initialState(kind: CallKind, peer: CallPeer, phase: CallState['phase'])
         kind,
         peer,
         connectedAt: null,
+        maxSeconds: DEFAULT_MAX_SECONDS,
         muted: false,
         speaker: kind === 'video',
         cameraOn: false,
@@ -233,11 +240,28 @@ type FinishOptions = {
     /** 'end' = we ended it; 'remote' = they did; omitted = the phone already knows. */
     native?: 'end' | 'remote'
     note?: string
+    /** The person pressed hang up, so there is nothing to explain. */
+    byUser?: boolean
+}
+
+/** The time-up message, if this call has just used all its time. */
+function timeUpNote(): string | null {
+    if (!state?.connectedAt) return null
+    if (Date.now() - state.connectedAt < state.maxSeconds * 1000 - LIMIT_MARGIN_MS) return null
+    const minutes = String(Math.round(state.maxSeconds / 60)).replace(/\d/g, (d) => String.fromCharCode(0x09e6 + Number(d)))
+    return `কলের সময় শেষ। প্রতিটি কল সর্বোচ্চ ${minutes} মিনিট।`
+}
+
+/** Both phones run this from the moment they connect. */
+function startLimitTimer(s: Session) {
+    if (s.over || !state) return
+    s.timers.add(setTimeout(() => finish(s, { server: 'hangup', native: 'end' }), state.maxSeconds * 1000))
 }
 
 function finish(s: Session, options: FinishOptions) {
     if (s.over) return
     s.over = true
+    const note = (!options.byUser && session === s && timeUpNote()) || options.note
     s.timers.forEach(clearTimeout)
     if (s.poll) clearInterval(s.poll)
     if (s.goneTimer) clearTimeout(s.goneTimer)
@@ -260,11 +284,11 @@ function finish(s: Session, options: FinishOptions) {
         endedCount += 1
         emit()
     }
-    if (options.note) showAppAlert('কল শেষ', options.note)
+    if (note) showAppAlert('কল শেষ', note)
 }
 
 export function hangUp() {
-    if (session) finish(session, { server: 'hangup', native: 'end' })
+    if (session) finish(session, { server: 'hangup', native: 'end', byUser: true })
 }
 
 // ---------------------------------------------------------------- outgoing
@@ -275,6 +299,7 @@ async function peerJoined(s: Session) {
     if (s.poll) clearInterval(s.poll)
     const { kind } = state
     update({ phase: 'connected', connectedAt: Date.now() })
+    startLimitTimer(s)
     await getCallNative()?.telecom.reportOutgoingCallConnected(s.nativeId).catch(() => {})
     await startMedia(s, kind)
 }
@@ -321,7 +346,7 @@ export async function startCall(target: CallTarget, kind: CallKind) {
         const call = await createCall(target, kind)
         if (s.over) return void endCall(call.callId).catch(() => {})
         s.callId = call.callId
-        state = initialState(kind, call.peer, 'calling')
+        state = { ...initialState(kind, call.peer, 'calling'), maxSeconds: call.maxSeconds ?? DEFAULT_MAX_SECONDS }
         emit()
 
         s.nativeId = await native.telecom.startOutgoingCall(
@@ -383,7 +408,8 @@ async function answered(nativeId: string, requestId: string) {
         await connectRoom(s, call.url, call.token)
         if (s.over) return
         await native.telecom.fulfillIncomingCallConnected(requestId)
-        update({ phase: 'connected', connectedAt: Date.now() })
+        update({ phase: 'connected', connectedAt: Date.now(), maxSeconds: call.maxSeconds ?? DEFAULT_MAX_SECONDS })
+        startLimitTimer(s)
 
         if (!(await ensurePermissions(call.kind))) {
             return finish(s, { server: 'hangup', native: 'end' })

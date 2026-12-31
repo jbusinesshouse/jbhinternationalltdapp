@@ -44,14 +44,14 @@ export function fetchCallEligibility(target: CallTarget) {
 }
 
 export function createCall(target: CallTarget, kind: CallKind) {
-    return apiRequest<{ callId: string; url: string; token: string; peer: CallPeer }>('/calls', {
+    return apiRequest<{ callId: string; url: string; token: string; peer: CallPeer; maxSeconds?: number }>('/calls', {
         method: 'POST',
         body: { ...target, kind },
     })
 }
 
 export function acceptCall(callId: string, pushToken: string | null) {
-    return apiRequest<{ callId: string; kind: CallKind; url: string; token: string; peer: CallPeer }>(
+    return apiRequest<{ callId: string; kind: CallKind; url: string; token: string; peer: CallPeer; maxSeconds?: number }>(
         `/calls/${callId}/accept`,
         { method: 'POST', body: pushToken ? { pushToken } : {} }
     )
