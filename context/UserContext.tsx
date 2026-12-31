@@ -1,3 +1,4 @@
+import { hangUp } from '@/lib/callEngine'
 import { fetchMyProfile } from '@/lib/catalogApi'
 import { unregisterPushTokenFromBackend } from '@/lib/pushNotifications'
 import { supabase } from '@/lib/supabase'
@@ -103,6 +104,7 @@ export const UserProvider = ({ children }: { children: React.ReactNode }) => {
     }, [fetchProfile])
 
     const signOut = async () => {
+        hangUp()
         await unregisterPushTokenFromBackend()
         await supabase.auth.signOut()
     }

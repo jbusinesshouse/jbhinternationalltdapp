@@ -1,3 +1,4 @@
+import CallHost from '@/components/calls/CallHost'
 import PickupRequiredGate from '@/components/delivery/PickupRequiredGate'
 import NotificationPermissionModal from '@/components/NotificationPermissionModal'
 import UpdateRequiredScreen from '@/components/UpdateRequiredScreen'
@@ -76,6 +77,8 @@ function RootLayoutNav() {
       {!updateRequired && <PickupRequiredGate />}
 
       {!updateRequired && <NotificationPermissionModal />}
+
+      <CallHost />
 
       {updateRequired && (
         <UpdateRequiredScreen

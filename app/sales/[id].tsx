@@ -1,5 +1,7 @@
 import CancelOrderModal from '@/components/modal/CancelOrderModal'
 import ConfirmModal from '@/components/modal/ConfirmModal'
+import CallButtons from '@/components/calls/CallButtons'
+import SupportHelp from '@/components/SupportHelp'
 import { showAppAlert } from '@/context/AppAlertContext'
 import { ApiError } from '@/lib/api'
 import { fetchSaleDetail, updateSaleStatus } from '@/lib/catalogApi'
@@ -16,7 +18,6 @@ import { sellerUnitPrice } from '@/lib/sellerPrice'
 import {
     ActivityIndicator,
     Image,
-    Linking,
     Pressable,
     ScrollView,
     Share,
@@ -30,7 +31,6 @@ type Order = {
     status: string
     created_at: string
     full_name: string
-    phone: string
     email: string
     city: string
     delivery_address: string
@@ -61,15 +61,6 @@ const STEP_CONFIRM: Record<string, string> = {
     processing: 'অর্ডারটি গ্রহণ করবেন? ক্রেতাকে জানানো হবে যে আপনি অর্ডার প্রস্তুত করছেন।',
     shipped: 'পার্সেল পাঠিয়েছেন? ক্রেতাকে জানানো হবে যে পার্সেল পথে আছে।',
     completed: 'ক্রেতা পার্সেল পেয়েছেন এবং টাকা পরিশোধ করেছেন?',
-}
-
-/** Bangladesh number → digits for wa.me (e.g. 01712… → 8801712…). */
-function whatsappNumber(phone: string): string | null {
-    const digits = (phone || '').replace(/\D/g, '')
-    if (/^8801\d{9}$/.test(digits)) return digits
-    if (/^01\d{9}$/.test(digits)) return `88${digits}`
-    if (/^1\d{9}$/.test(digits)) return `880${digits}`
-    return digits.length >= 10 ? digits : null
 }
 
 const SalesDetails = () => {
@@ -210,11 +201,10 @@ const SalesDetails = () => {
     const deliveryFee = Number(order.delivery_fee) || 0
     const amountToCollect = totalPrice + deliveryFee
     const productName = order.order_items?.[0]?.product_name_snapshot || 'Order'
-    const waNumber = whatsappNumber(order.phone)
 
     const shareAddress = () => {
         void Share.share({
-            message: `${order.full_name}\n${order.phone}\n${order.delivery_address}, ${order.city}\nপণ্য: ${productName} (${totalItems} টি)\nআদায়: ৳${amountToCollect.toFixed(0)}`,
+            message: `${order.full_name}\n${order.delivery_address}, ${order.city}\nপণ্য: ${productName} (${totalItems} টি)\nআদায়: ৳${amountToCollect.toFixed(0)}`,
         })
     }
 
@@ -329,15 +319,11 @@ const SalesDetails = () => {
 
                 {!isCourierOrder && isOpen ? (
                     <Card>
-                        <SectionTitle>ক্রেতার সাথে যোগাযোগ</SectionTitle>
+                        <SectionTitle>ডেলিভারি</SectionTitle>
                         <Text style={s.valueText}>{order.full_name}</Text>
-                        <Text style={[s.subText, { marginTop: 2 }]}>{order.phone}</Text>
+                        <Text style={[s.subText, { marginTop: 2 }]}>{order.delivery_address}, {order.city}</Text>
 
                         <View style={s.btnRow}>
-                            <ContactBtn label="📞 কল" onPress={() => Linking.openURL(`tel:${order.phone}`)} />
-                            {waNumber ? (
-                                <ContactBtn label="WhatsApp" onPress={() => Linking.openURL(`https://wa.me/${waNumber}`)} />
-                            ) : null}
                             <ContactBtn label="ঠিকানা শেয়ার" onPress={shareAddress} />
                         </View>
 
@@ -350,7 +336,7 @@ const SalesDetails = () => {
                         </View>
 
                         <Text style={s.guide}>
-                            ১. ক্রেতাকে কল করে অর্ডার ও ঠিকানা নিশ্চিত করুন, তারপর &quot;অর্ডার গ্রহণ করুন&quot; চাপুন।{'\n'}
+                            ১. অর্ডার ও ঠিকানা দেখে নিন, তারপর &quot;অর্ডার গ্রহণ করুন&quot; চাপুন।{'\n'}
                             ২. নিজে বা আপনার পছন্দের কুরিয়ারে পার্সেল পাঠিয়ে &quot;পার্সেল পাঠিয়েছি&quot; চাপুন।{'\n'}
                             ৩. ক্রেতা পার্সেল পেয়ে টাকা দিলে &quot;ডেলিভারি সম্পন্ন&quot; চাপুন।
                         </Text>
@@ -380,10 +366,12 @@ const SalesDetails = () => {
                     </Card>
                 ) : null}
 
+                <SupportHelp />
+
                 <Card>
                     <SectionTitle>Customer</SectionTitle>
                     <Info label="Name" value={order.full_name} />
-                    <Info label="Phone" value={order.phone} />
+                    <CallButtons target={{ orderId: order.id }} label="ক্রেতাকে কল করুন" />
                     <Info label="Email" value={order.email || 'N/A'} />
                 </Card>
 

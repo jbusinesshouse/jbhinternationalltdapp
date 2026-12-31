@@ -12,11 +12,15 @@
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
+    "@livekit/react-native": "^3.2.0",
+    "@livekit/react-native-expo-plugin": "^1.2.0",
+    "@livekit/react-native-webrtc": "^150.2.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-picker/picker": "2.11.4",
     "@supabase/supabase-js": "^2.90.1",
     "expo": "^58.0.0",
     "expo-build-properties": "~58.0.12",
+    "expo-callkit-telecom": "^1.0.2",
     "expo-checkbox": "~58.0.2",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.22",
@@ -36,6 +40,7 @@
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-web-browser": "~58.1.0",
+    "livekit-client": "^2.26.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -56,5 +61,14 @@
     "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "expo-callkit-telecom"
+        ]
+      }
+    }
+  }
 }

@@ -1,4 +1,6 @@
 import CancelOrderModal from '@/components/modal/CancelOrderModal'
+import CallButtons from '@/components/calls/CallButtons'
+import SupportHelp from '@/components/SupportHelp'
 import { showAppAlert } from '@/context/AppAlertContext'
 import { ApiError } from '@/lib/api'
 import { cancelOrderAsBuyer, fetchOrderDetail } from '@/lib/catalogApi'
@@ -12,7 +14,6 @@ import React, { useCallback, useState } from 'react'
 import {
     ActivityIndicator,
     Image,
-    Linking,
     Pressable,
     ScrollView,
     Text,
@@ -236,11 +237,7 @@ const OrderDetails = () => {
                             <Info label="Store" value={seller.store_name} />
                         )}
                         <Info label="Name" value={seller.full_name} />
-                        {seller.phone && (
-                            <Pressable onPress={() => Linking.openURL(`tel:${seller.phone}`)}>
-                                <Text style={phoneText}>📞 {seller.phone}</Text>
-                            </Pressable>
-                        )}
+                        <CallButtons target={{ orderId: order.id }} label="বিক্রেতাকে কল করুন" />
                     </Card>
                 )}
 
@@ -265,7 +262,7 @@ const OrderDetails = () => {
 
                     {status === 'shipped' && !canCancel ? (
                         <Text style={subText}>
-                            পার্সেল পাঠানো হয়েছে। কোনো সমস্যা হলে সেলারকে কল করুন।
+                            পার্সেল পাঠানো হয়েছে। কোনো সমস্যা হলে JBH সাপোর্টে যোগাযোগ করুন।
                         </Text>
                     ) : null}
 
@@ -275,6 +272,8 @@ const OrderDetails = () => {
                         </Pressable>
                     ) : null}
                 </Card>
+
+                <SupportHelp />
 
                 {/* REVIEW */}
                 {String(order.status).toLowerCase() === 'completed' && (
@@ -379,7 +378,6 @@ const valueText = { fontSize: 14, color: '#111', fontWeight: '500' } as const
 const productRow = { flexDirection: 'row', gap: 12, alignItems: 'flex-start' } as const
 const productImage = { width: 80, height: 80, borderRadius: 10 } as const
 const imagePlaceholder = { backgroundColor: '#f0f0f0', justifyContent: 'center', alignItems: 'center' } as const
-const phoneText = { fontSize: 14, color: '#2563eb', fontWeight: '600', marginTop: 4 } as const
 const variantRow = { marginTop: 6 } as const
 const variantBadgeRow = { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginBottom: 2 } as const
 const badge = { backgroundColor: '#f0f0f0', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 } as const

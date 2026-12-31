@@ -34,7 +34,6 @@ type Profile = {
   avatar_url: string | null;
   store_name: string;
   store_type: string;
-  phone: string | null;
   district: string | null;
   upazila: string | null;
   address: string | null;
@@ -205,16 +204,13 @@ const PublicProfile = () => {
 
         {listsProducts && detailsOpen ? (
           <View style={s.detailsBody}>
-            {profile.phone ? (
-              <Text style={s.detailLine}>Phone: {profile.phone}</Text>
-            ) : null}
             {profile.address ? (
               <Text style={s.detailLine}>Address: {profile.address}</Text>
             ) : null}
             {locationLine ? (
               <Text style={s.detailLine}>Area: {locationLine}</Text>
             ) : null}
-            {!profile.phone && !profile.address && !locationLine ? (
+            {!profile.address && !locationLine ? (
               <Text style={s.detailLine}>No extra details available</Text>
             ) : null}
           </View>

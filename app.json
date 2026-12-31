@@ -10,7 +10,9 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": ["remote-notification"]
+        "UIBackgroundModes": [
+          "remote-notification"
+        ]
       }
     },
     "android": {
@@ -21,7 +23,6 @@
         "foregroundImage": "./assets/images/foreground-icon.png"
       },
       "predictiveBackGestureEnabled": false,
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"],
       "package": "com.jbh.internationallimited",
       "googleServicesFile": "./google-services.json",
       "versionCode": 12
@@ -55,8 +56,8 @@
         "expo-image-picker",
         {
           "photosPermission": "The app accesses your photos to create an account and uploading products.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "cameraPermission": "The app uses your camera for video calls with buyers and sellers.",
+          "microphonePermission": "The app uses your microphone for calls with buyers and sellers."
         }
       ],
       [
@@ -73,16 +74,45 @@
         {
           "android": {
             "enableMinifyInReleaseBuilds": false,
-              "extraProperties": {
+            "extraProperties": {
               "MYAPP_UPLOAD_STORE_FILE": "upload-keystore.jks"
-            }
+            },
+            "minSdkVersion": 26
           }
         }
       ],
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "@livekit/react-native-expo-plugin",
+      [
+        "./plugins/withJbhCalls",
+        {
+          "sounds": [
+            "./assets/sounds/ringback.wav"
+          ],
+          "defaultDialtone": "ringback.wav",
+          "incomingCallTimeout": 45,
+          "outgoingCallTimeout": 60,
+          "notificationStringsAndroid": {
+            "default": {
+              "channelIncomingName": "ইনকামিং কল",
+              "channelIncomingDescription": "ক্রেতা ও বিক্রেতার কল",
+              "channelOngoingName": "চলমান কল",
+              "channelOngoingDescription": "চলমান কলের নোটিফিকেশন",
+              "incomingCall": "JBH অডিও কল",
+              "incomingVideoCall": "JBH ভিডিও কল",
+              "dialing": "কল যাচ্ছে...",
+              "ongoingCall": "কল চলছে",
+              "callEnded": "কল শেষ",
+              "unknownCaller": "অজানা",
+              "answer": "ধরুন",
+              "decline": "কাটুন"
+            }
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

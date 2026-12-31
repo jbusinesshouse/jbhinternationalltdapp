@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api";
+import { getCallNative } from "@/lib/callNative";
 import { isRunningInExpoGo } from "expo";
 import * as Device from "expo-device";
 import { Linking, Platform } from "react-native";
@@ -117,6 +118,8 @@ export async function registerPushTokenWithBackend(options?: {
         pushToken: token,
         platform: Platform.OS === "ios" ? "ios" : "android",
         deviceName: Device.modelName ?? Device.deviceName ?? null,
+        // Only builds that can ring are sent calls.
+        supportsCalls: Boolean(getCallNative()),
       },
     });
 

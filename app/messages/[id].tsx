@@ -1,3 +1,4 @@
+import CallButtons from '@/components/calls/CallButtons';
 import { showAppAlert } from '@/context/AppAlertContext';
 import { useChatInbox } from '@/context/ChatInboxContext';
 import { useUser } from '@/context/UserContext';
@@ -10,8 +11,10 @@ import {
     parseChatMessageContent,
     sendChatMessage,
 } from '@/lib/chat';
+import { getEndedCallCount, subscribeCall } from '@/lib/callEngine';
+import { CallRecord, describeCall, fetchCallHistory } from '@/lib/calls';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
     ActivityIndicator,
     FlatList,
@@ -25,8 +28,10 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+type ThreadItem = ChatMessage | { id: string; created_at: string; call: CallRecord };
+
 type RenderProps = {
-    item: ChatMessage;
+    item: ThreadItem;
 };
 
 type ProductCardProps = {
@@ -65,7 +70,7 @@ const SingleMessage = () => {
     const { user, profile } = useUser();
     const { messagesByRoom, setMessages, appendMessage, upsertRoomPreview } = useChatInbox();
     const insets = useSafeAreaInsets();
-    const listRef = useRef<FlatList<ChatMessage>>(null);
+    const listRef = useRef<FlatList<ThreadItem>>(null);
     const messagesByRoomRef = useRef(messagesByRoom);
     messagesByRoomRef.current = messagesByRoom;
 
@@ -83,11 +88,39 @@ const SingleMessage = () => {
         otherPartyId?: string;
     }>();
 
-    const messages = roomId ? (messagesByRoom[roomId] ?? []) : [];
+    const roomMessages = roomId ? messagesByRoom[roomId] : undefined;
+    const messages = useMemo(() => roomMessages ?? [], [roomMessages]);
     const [messageVal, setMessageVal] = useState('');
     const [hydrating, setHydrating] = useState(false);
     const [sending, setSending] = useState(false);
     const [roomProductName, setRoomProductName] = useState(productName ?? '');
+
+    // Call lines are kept apart from messages, so older app versions are unaffected.
+    const [calls, setCalls] = useState<CallRecord[]>([]);
+    const endedCalls = useSyncExternalStore(subscribeCall, getEndedCallCount);
+
+    useEffect(() => {
+        if (!roomId) return;
+        let cancelled = false;
+        const load = () =>
+            fetchCallHistory(roomId)
+                .then((rows) => !cancelled && setCalls(rows))
+                .catch(() => {});
+        void load();
+        const pollId = setInterval(load, 10_000);
+        return () => {
+            cancelled = true;
+            clearInterval(pollId);
+        };
+    }, [roomId, endedCalls]);
+
+    const thread = useMemo<ThreadItem[]>(() => {
+        const rows: ThreadItem[] = [
+            ...messages,
+            ...calls.filter((c) => c.room_id === roomId).map((c) => ({ id: `call-${c.id}`, created_at: c.created_at, call: c })),
+        ];
+        return rows.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    }, [messages, calls, roomId]);
 
     const headerTitle = otherPartyName || 'Chat';
     const avatarUri = otherPartyAvatar || undefined;
@@ -143,9 +176,9 @@ const SingleMessage = () => {
     }, [roomId, setMessages]);
 
     useEffect(() => {
-        if (messages.length === 0) return;
+        if (thread.length === 0) return;
         scrollToEnd();
-    }, [messages.length, scrollToEnd]);
+    }, [thread.length, scrollToEnd]);
 
     const handleBackPress = () => {
         navigation.goBack();
@@ -194,6 +227,17 @@ const SingleMessage = () => {
     };
 
     const renderItem = ({ item }: RenderProps) => {
+        if ('call' in item) {
+            const line = describeCall(item.call, user?.id);
+            return (
+                <View style={styles.callLine}>
+                    <Text style={[styles.callLineText, line.missed && styles.callLineMissed]}>
+                        📞 {line.text} · {new Date(item.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                    </Text>
+                </View>
+            );
+        }
+
         const isSelf = item.sender_id === user?.id;
         const parsed = parseChatMessageContent(item.message_text);
 
@@ -273,17 +317,18 @@ const SingleMessage = () => {
                         ) : null}
                     </View>
                 </View>
+                {roomId ? <CallButtons compact target={{ roomId }} /> : null}
             </View>
 
             <View style={styles.messageMain}>
-                {hydrating && messages.length === 0 ? (
+                {hydrating && thread.length === 0 ? (
                     <View style={styles.loadingWrapper}>
                         <ActivityIndicator size="large" color="#f5832b" />
                     </View>
                 ) : (
                     <FlatList
                         ref={listRef}
-                        data={messages}
+                        data={thread}
                         renderItem={renderItem}
                         keyExtractor={(item) => item.id}
                         showsVerticalScrollIndicator={false}
@@ -372,6 +417,22 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: '#9b9b9b',
         marginTop: 2,
+    },
+    callLine: {
+        alignSelf: 'center',
+        backgroundColor: '#e5e7eb',
+        borderRadius: 14,
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        marginVertical: 8,
+    },
+    callLineText: {
+        fontSize: 12,
+        color: '#374151',
+    },
+    callLineMissed: {
+        color: '#dc2626',
+        fontWeight: '600',
     },
     messageMain: {
         flex: 1,
