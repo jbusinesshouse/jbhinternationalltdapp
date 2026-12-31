@@ -11,6 +11,7 @@ import {
   fetchPublicProfile,
   fetchPublicProfileProducts,
 } from "@/lib/catalogApi";
+import { findOrCreateChatRoom } from "@/lib/chat";
 import { promptLoginRequired } from "@/lib/guestAuth";
 import { accountTypeLabel } from "@/lib/accountType";
 import { isProductListingAccount } from "@/lib/moqRules";
@@ -107,6 +108,31 @@ const PublicProfile = () => {
     });
   };
 
+  const [openingChat, setOpeningChat] = useState(false);
+
+  const handleMessage = async () => {
+    if (!profile || openingChat) return;
+    if (!user) {
+      promptLoginRequired("মেসেজ পাঠাতে সাইন ইন করুন।", `/publicProfile/${id}`);
+      return;
+    }
+    setOpeningChat(true);
+    const result = await findOrCreateChatRoom(profile.id);
+    setOpeningChat(false);
+    if ("error" in result) {
+      showAppAlert("সমস্যা", result.error);
+      return;
+    }
+    router.push({
+      pathname: "/messages/[id]",
+      params: {
+        id: result.roomId,
+        otherPartyName: profile.store_name || profile.full_name,
+        otherPartyAvatar: profile.avatar_url ?? "",
+      },
+    });
+  };
+
   const loadProducts = useCallback(async (sellerId: string) => {
     try {
       const data = await fetchPublicProfileProducts(sellerId);
@@ -183,6 +209,17 @@ const PublicProfile = () => {
           </View>
         </View>
 
+        {listsProducts && user?.id !== profile.id ? (
+          <Pressable
+            style={[s.messageButton, openingChat && s.messageButtonBusy]}
+            onPress={() => void handleMessage()}
+            disabled={openingChat}
+            accessibilityRole="button"
+          >
+            <Text style={s.messageButtonText}>মেসেজ পাঠান</Text>
+          </Pressable>
+        ) : null}
+
         {/* Secondary details — sellers only, collapsed by default */}
         {listsProducts ? (
         <Pressable
@@ -241,6 +278,8 @@ const PublicProfile = () => {
     detailsOpen,
     query,
     filteredProducts.length,
+    user,
+    openingChat,
   ]);
 
   if (loading) {
@@ -435,6 +474,21 @@ const s = StyleSheet.create({
     marginTop: 3,
     fontSize: 13,
     color: "#6b7280",
+  },
+  messageButton: {
+    backgroundColor: "#f5832b",
+    borderRadius: 10,
+    paddingVertical: 12,
+    alignItems: "center",
+    marginBottom: 6,
+  },
+  messageButtonBusy: {
+    opacity: 0.6,
+  },
+  messageButtonText: {
+    color: "#ffffff",
+    fontWeight: "700",
+    fontSize: 14,
   },
   detailsToggle: {
     flexDirection: "row",

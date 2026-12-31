@@ -208,7 +208,7 @@ const SingleMessage = () => {
 
         if (error) {
             setMessageVal(trimmed);
-            showAppAlert('পাঠানো যায়নি', error);
+            showAppAlert('মেসেজটি পাঠানো হয়নি', error);
             return;
         }
 
